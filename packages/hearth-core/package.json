@@ -5,6 +5,7 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
+    "pretest": "node bin/build-carts.mjs",
     "test": "node --test test/*.test.mjs",
     "build:carts": "node bin/build-carts.mjs",
     "verify:cart": "node bin/verify-cart.mjs",

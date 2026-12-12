@@ -29,7 +29,10 @@ jobs:
       - name: Verify reproducible cart outputs
         run: |
           npm run build:carts
-          git diff --exit-code -- packages/hearth-core/carts/out
+          first="$(sha256sum packages/hearth-core/carts/out/hearth-ember.wasm packages/hearth-core/carts/out/hearth-ember.receipt.json)"
+          npm run build:carts
+          second="$(sha256sum packages/hearth-core/carts/out/hearth-ember.wasm packages/hearth-core/carts/out/hearth-ember.receipt.json)"
+          test "$first" = "$second"
 
       - name: Verify positive cart receipt
         run: npm run verify:cart -- packages/hearth-core/carts/out/hearth-ember.wasm
