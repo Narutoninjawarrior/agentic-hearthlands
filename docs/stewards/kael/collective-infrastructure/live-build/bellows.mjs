@@ -132,17 +132,19 @@ function validateArgs(action, args, path, errors) {
       const nodeIds = new Set();
       args.nodes.forEach((node, index) => {
         const nodePath = `${path}.nodes[${index}]`;
-        exactKeys(errors, node, ['id', 'name', 'assetSlot', 'primitive', 'position', 'scale', 'color', 'replaceable'], nodePath);
+        exactKeys(errors, node, ['id', 'name', 'assetSlot', 'primitive', 'category', 'position', 'scale', 'rotation', 'color', 'replaceable'], nodePath);
         string(errors, node?.id, `${nodePath}.id`, { id: true });
         if (nodeIds.has(node?.id)) push(errors, `${nodePath}.id`, 'duplicate node id');
         nodeIds.add(node?.id);
         string(errors, node?.name, `${nodePath}.name`);
         string(errors, node?.assetSlot, `${nodePath}.assetSlot`, { id: true });
-        if (!['cube', 'sphere', 'cylinder'].includes(node?.primitive)) push(errors, `${nodePath}.primitive`, 'primitive must be an allowlisted placeholder');
+        if (!['cube', 'sphere', 'cylinder', 'torus'].includes(node?.primitive)) push(errors, `${nodePath}.primitive`, 'primitive must be an allowlisted placeholder');
+        if (node?.category !== undefined && !['terrain', 'water', 'energy', 'living', 'community', 'infrastructure'].includes(node.category)) push(errors, `${nodePath}.category`, 'category must be an allowlisted scene label');
         for (const [key, low, high, allowZero] of [['position', -50, 50, true], ['scale', 0.05, 50, false]]) {
           const vector = node?.[key];
           if (!Array.isArray(vector) || vector.length !== 3 || vector.some(value => typeof value !== 'number' || !Number.isFinite(value) || value < low || value > high || (!allowZero && value <= 0))) push(errors, `${nodePath}.${key}`, `expected three finite values in ${low}..${high}`);
         }
+        if (node?.rotation !== undefined && (!Array.isArray(node.rotation) || node.rotation.length !== 3 || node.rotation.some(value => typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > 360))) push(errors, `${nodePath}.rotation`, 'expected three finite Euler angles in -360..360 degrees');
         if (typeof node?.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(node.color)) push(errors, `${nodePath}.color`, 'expected a #RRGGBB placeholder color');
         if (node?.replaceable !== true) push(errors, `${nodePath}.replaceable`, 'scene nodes must remain explicitly replaceable placeholders');
       });

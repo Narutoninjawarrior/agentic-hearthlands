@@ -9,7 +9,7 @@ Bellows provides a dependency-free, inert JSON API for constructing and validati
 - `buildForm(options)` — deterministic `form.define` proposal.
 - `buildDeclarativeDataPipeline(options)` — deterministic ordered `pipeline.map`/`pipeline.filter` proposal; steps are data only.
 - `buildWasm4Metadata(options)` — bounded WASM4 metadata proposal (1–160 dimensions, 1–4 `#RRGGBB` palette colors, 1–4 memory pages); it does not compile or run WASM.
-- `build3DRoomScene(options)` — inert `scene3d.describe-room` proposal with bounded dimensions and up to 64 replaceable primitive placeholders. It does not create or publish a live room.
+- `build3DRoomScene(options)` — inert `scene3d.describe-room` proposal with bounded dimensions and up to 64 replaceable cube, sphere, cylinder, or torus placeholders. It does not create or publish a live room.
 - `validateBellows(value, options)` — returns a deterministic array of validation errors; an empty array is valid.
 - `assertValidBellows(value, options)` — throws `TypeError` on invalid data and otherwise returns the same value.
 - `validateComponentGraph(value, options)` — alias for the proposal graph validator.
@@ -36,4 +36,4 @@ The caller must supply `grantedCapabilities`; if it is omitted or not an array, 
 
 ## Limitations
 
-The validator does not cryptographically sign proposals, authenticate actors, resolve artifact content, guarantee that a later store read is unchanged, or execute a pipeline/form/WASM/3D action. It does not provide a persistent audit trail or automatic approval. Schema files describe the JSON envelope and vocabulary; semantic cross-field checks (hash matching and cycle checks) remain in `bellows.mjs`. The separate Wayfinder Atelier glTF is a cube-only blockout; it is not an engine-ready room, renderer, or shipped world.
+The validator does not cryptographically sign proposals, authenticate actors, resolve artifact content, guarantee that a later store read is unchanged, or execute a pipeline/form/WASM/3D action. It does not provide a persistent audit trail or automatic approval. Schema files describe the JSON envelope and vocabulary; semantic cross-field checks (hash matching and cycle checks) remain in `bellows.mjs`. The Tidal Grove Womb1 route stores a Bellows-validated inert proposal as a local receipt; it does not run scene operations. The generated Wayfinder and Tidal Grove glTFs are replaceable blockouts, not engine-ready rooms or shipped worlds. See [README-systems-room.md](./README-systems-room.md) for integration boundaries.

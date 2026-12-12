@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Tidal Grove — Wheel of the Rain</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="world-shell">
+    <header class="topbar">
+      <div><p class="eyebrow">KAEL / LOCAL SYSTEMS ROOM / REPLACEABLE WORLD ARTIFACT</p><h1>Tidal Grove <span>— Wheel of the Rain</span></h1><p class="lede">A living solarpunk waterworld: stepped falls, a turning-current whirlpool, a great Waterwheel, solar shade, aquaponics, and a commons at the water’s edge.</p></div>
+      <div id="roomBadge" class="status" role="status" aria-live="polite">LOCAL ROOM ADAPTER · NOT CONNECTED</div>
+    </header>
+
+    <section class="safety" aria-label="Authority boundary">
+      <strong>Model OFF · inference NOT_RUN · approval NOT_GRANTED</strong>
+      <span>This is bounded replaceable geometry and a local prototype. Relay: NOT_CONNECTED · production authority: NOT_VERIFIED · independent maker/checker: NOT_RUN.</span>
+    </section>
+
+    <section class="stage-grid">
+      <article class="stage-card">
+        <div class="stage-head"><div><p class="kicker">WORLD ARTIFACT / 01</p><h2>Where the water becomes power</h2></div><span id="nodeCount" class="count">Scene NOT_LOADED</span></div>
+        <canvas id="world" width="1200" height="700" aria-label="Interactive local isometric view of Tidal Grove"></canvas>
+        <div class="stage-foot"><span>Drag to orbit · scroll to zoom · geometry remains replaceable</span><a href="./tidal-grove.gltf" download>Download self-contained glTF</a></div>
+      </article>
+      <aside class="side-column">
+        <section class="card flow-card"><p class="kicker">THE FLOW</p><h2>Rain to shared energy</h2><ol class="flow-list"><li><b>01</b><span>Upper cistern terrace</span></li><li><b>02</b><span>Two luminous cascading falls</span></li><li><b>03</b><span>Whirlpool receiving basin</span></li><li><b>04</b><span>Waterwheel workshop + hydro hub</span></li><li><b>05</b><span>Solar canopy · garden beds · commons</span></li></ol><div id="sceneMetrics" class="metrics">Loading local manifest…</div></section>
+        <section class="card inspect-card"><div class="card-head"><h2>Scene elements</h2><span class="kicker">SELECT TO INSPECT</span></div><div id="nodeList" class="node-list"><p class="muted">Waiting for scene manifest.</p></div><div id="nodeDetail" class="node-detail" aria-live="polite">Select an element to inspect its replaceable slot.</div></section>
+      </aside>
+    </section>
+
+    <section class="card operations" aria-labelledby="opsTitle">
+      <div class="ops-head"><div><p class="kicker">WATERWHEEL / BELLOWS / WOMB1</p><h2 id="opsTitle">Compare · fork · validate · halt</h2><p class="muted">Actions are confined to this room’s local fixture set. Compare never chooses a winner. Validation emits inert proposal data. Halt records zero execution and no active inference.</p></div><div id="operationState" class="status muted-status">LOCAL OPERATIONS · NOT_RUN</div></div>
+      <div class="ops-controls">
+        <label for="candidateId">Selected candidate<select id="candidateId"><option value="tidal-grove">Tidal Grove — Wheel of the Rain</option></select></label>
+        <button id="compareButton" type="button">Compare candidates</button>
+        <button id="validateButton" type="button">Validate with Bellows</button>
+        <button id="forkButton" type="button">Fork last receipt</button>
+        <button id="haltButton" type="button" class="halt">Halt candidate</button>
+      </div>
+      <div id="operationResult" class="operation-result" role="status" aria-live="polite">No local operation has been run. Write capability required to create local receipts.</div>
+      <div class="proof-strip"><span>candidate compare: <b>NO AUTOMATIC WINNER</b></span><span>Bellows: <b>INERT PROPOSAL</b></span><span>Womb1: <b>MODEL OFF / NOT_RUN</b></span><span>maker/checker: <b>NOT_RUN</b></span></div>
+    </section>
+
+    <section class="card systems-room">
+      <div class="ops-head"><div><p class="kicker">READ / STREAM ADAPTER</p><h2>Systems Room ledger view</h2><p class="muted">Reads packets, receipts, reviews, room events, artifacts and Waterwheel receipts using the repository’s actual HearthLedger and RoomEventBus interfaces.</p></div><div class="room-actions"><button id="connectRoom" type="button">Read this room</button><button id="streamRoom" type="button" class="secondary">Open room stream</button></div></div>
+      <div id="roomSummary" class="room-summary">NOT_CONNECTED — no local Systems Room adapter response.</div>
+      <div id="roomData" class="room-data"></div>
+    </section>
+    <footer><span>Tidal Grove is a local prototype scene, not a live Hearthlands room.</span><span>Engine-neutral glTF 2.0 · no remote assets · no inference</span></footer>
+  </main>
+  <script src="./app.js" defer></script>
+</body>
+</html>

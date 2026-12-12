@@ -150,7 +150,16 @@ export class ReceiptStore {
   fork(originalId, { kind = 'fork', payload = {} } = {}) {
     const original = this.get(originalId);
     if (!original) throw new Error(`original receipt not found: ${originalId}`);
-    return this.append({ parentId: originalId, kind, payload: { originalReceiptId: originalId, original: original.payload, ...clone(payload) } });
+    const forkPayload = { originalReceiptId: originalId, original: original.payload, ...clone(payload) };
+    const contentHash = sha256(canonicalJson({ parentId: originalId, kind, payload: forkPayload }));
+    const receiptId = sha256(canonicalJson({ contentHash, waterwheel: WATERWHEEL_VERSION }));
+    return this.get(receiptId) ?? this.append({ parentId: originalId, kind, payload: forkPayload });
+  }
+
+  list({ roomSlug } = {}) {
+    const rows = this.db.prepare('SELECT seq,receipt_id,parent_id,kind,payload_json,content_hash FROM wheel_receipts ORDER BY seq ASC').all();
+    return rows.map(row => ({ seq: row.seq, receiptId: row.receipt_id, parentId: row.parent_id, kind: row.kind, payload: JSON.parse(row.payload_json), contentHash: row.content_hash }))
+      .filter(receipt => roomSlug === undefined || receipt.payload?.roomSlug === roomSlug);
   }
 
   recordModelOutput(receiptId, output) {

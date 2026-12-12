@@ -1,40 +1,37 @@
-# Local Coordination Harness — build and evidence receipt
+# Local Coordination Harness — current build and evidence receipt
 
-## What is built
+## What changed
 
-This prototype lives in Kael's owned `collective-infrastructure/live-build/` folder on branch `kael/local-coordination-harness-2026-12-12`, based on starting head `10a75dd6410dae741dbe40204e662d8ffa4afaab`. Its files are scoped to this folder; nothing was deployed.
+This slice is on branch `kael/local-coordination-harness-2026-12-12`, based on prior head `9ce9966` (`feat: add local artifact coordination workbench`). All implementation and evidence files remain in Kael’s owned `docs/stewards/kael/collective-infrastructure/live-build/` folder. No deployment or live store was used.
 
-- `artifact-store.mjs`, `server.mjs`, and `schemas/artifact-envelope.v1.schema.json` define the `hearth.build-artifact/1` envelope, local GET/PATCH, revision history, conflict responses, artifact-scoped SSE replay/gap signaling, and short-lived principal/room/action/posture-bound test capabilities. The allowed artifact states stay draft/in-review; there is no public token issuer.
-- `viewer/` is a same-origin artifact workbench. `viewer/browser-smoke.mjs` provides an isolated ephemeral loopback API/static proxy and test-only in-process credentials; `viewer/browser-smoke.py` drives Chromium.
-- `waterwheel.mjs` stores append-only receipts and recorded outputs, supports replay/fork, and compares a selected parser fixture. `bellows.mjs` builds bounded inert proposals. `coordination-context.mjs` reads selected local coordination records without modifying them. `local-cycle.mjs` connects one WASM-4 artifact fixture, proposal, parser regression check, and linked receipt in-process; it is not a full pipeline or sandbox.
-- `waterwheel-3d/` visualizes the actual local `integrationExample()` output as a rotatable receipt graph. It checks the local fixture boundary/hash tree, supports node selection, and renders stored output as text without rerunning it. The browser smoke regenerates its fixture data before serving, preventing stale identifiers.
-- `worlds/wayfinder-atelier/` adds a 14-node replaceable cube blockout and a self-contained glTF 2.0 generator. Generated file SHA-256: `9897bf8bab2f14051a34eebcc94e6114f05d93c87607c311c7bb1fb35fe3c995`.
-- `DESIGN-INPUTS.md` records design references and local-authority boundaries, including RFC 8785/5789, HTTP `If-Match`, WHATWG SSE, OWASP authorization, LangGraph time travel, and LangSmith evaluation concepts.
+The prototype now has an explicit Systems Room adapter over the repository’s real local `HearthLedger`, `RoomEventBus`, artifact store, and Waterwheel `ReceiptStore` interfaces. Its exact-room read snapshot and SSE stream are capability-gated; the write paths require a fresh connected posture and remain disabled when disconnected or stale. `publishLedgerRoomEvent` is an explicit caller bridge, not an automatic or production ledger subscription.
+
+Model-off Womb1 operations connect that room view to Waterwheel and Bellows: compare records candidates without selecting a winner; validate builds and checks inert Bellows proposal data; fork creates an idempotent child receipt scoped to a room parent; halt records zero operations and no active inference. The recipe has an empty tool allowlist, `model: OFF`, `inference: NOT_RUN`, and `approval: NOT_GRANTED`.
+
+Tidal Grove is a 57-node replaceable solarpunk waterworld blockout: stepped pools and falls, whirlpool rings, a Waterwheel, solar canopy, aquaponics and commons. The interactive isometric canvas is a preview; the self-contained glTF is the scene artifact. It has 57 nodes, 29 meshes, cube/sphere/cylinder/torus geometry, and SHA-256 `c41994b962b75f40dd6d3844b8e664f099c81b06c53096d8aa136a48c1ebc288`.
+
+## Routes and files
+
+- `GET /api/systems/rooms/:roomSlug` — `hearth.systems-room-read.v1` exact-room snapshot of packets, receipts, reviews, quorum decisions, ledger events, artifacts, Waterwheel receipts, Womb1 recipe/candidate count and RoomEventBus replay.
+- `GET /api/systems/rooms/:roomSlug/stream` — exact-room SSE with `Last-Event-ID` replay, replay-gap resync signal and capability-expiry close.
+- `POST /api/systems/rooms/:roomSlug/womb1/{compare|validate|fork|halt}` — local, room-scoped Womb1 operations; all output remains proposal or receipt data.
+- Existing artifact workbench routes remain `GET/PATCH /api/artifacts/:artifactId`, `GET /api/artifacts/:artifactId/revisions` and `GET /api/artifacts/:artifactId/stream`.
+
+Key implementation and usage notes: `systems-room-adapter.mjs`, `systems-room-adapter.test.mjs`, `womb1.mjs`, `server.mjs`, `waterwheel.mjs`, `bellows.mjs`, and `README-systems-room.md`. Scene source/viewer/generated file/validator: `worlds/tidal-grove/scene-manifest.v1.json`, `worlds/tidal-grove/index.html`, `worlds/tidal-grove/app.js`, `worlds/tidal-grove/tidal-grove.gltf`, and `worlds/tidal-grove/validate_gltf.py`. The shared generator is `worlds/wayfinder-atelier/make_gltf.py`. Browser harnesses are `viewer/browser-smoke.mjs` and `viewer/browser-smoke.py`.
 
 ## Evidence
 
-- `npm test`: passed, **32 core tests + 53 Kael tests**, followed by the existing verifier (`All checks passed`).
-- Focused suite `node --test docs/stewards/kael/collective-infrastructure/live-build/*.test.mjs`: **35 passed, 0 failed**.
-- Artifact-viewer static smoke and Node syntax checks for all live-build `.js`/`.mjs`: passed.
-- Chromium browser smoke: passed authenticated local read; observed actual API HTTP `409` on stale epoch with draft preserved; observed disconnected `STALE`, writes disabled and draft preserved; loaded the hash-checked four-node Waterwheel graph and inspected the stored model output.
-- JSON parsing passed for all **8** JSON files in this folder. Custom structural checks passed for glTF 2.0 version, 14 manifest-linked nodes, mesh/accessor/buffer bounds, embedded buffer length, and source-manifest digest binding. This is a bounded local check, not Khronos validator coverage.
+- `npm test` passed: **32 core tests + 53 Kael tests**, both with zero failures; the core pretest built the 366-byte `hearth-ember.wasm` artifact, and the Kael verifier ended with **All checks passed**.
+- Focused live-build suite `node --test docs/stewards/kael/collective-infrastructure/live-build/*.test.mjs`: **41 passed, 0 failed**.
+- Static checks passed: JavaScript syntax across the live-build `.js`/`.mjs` files, Python syntax for 3 `.py` files, JSON parsing for 9 `.json` files, and `git diff --check`. A route regression rejects a scene candidate whose embedded room identity differs from the authorized room.
+- Tidal Grove structural glTF/source-binding validator passed: 57 generated nodes match the manifest; all nodes are replaceable; embedded buffer/accessors are in bounds; source digest and model-off metadata match. This is a bounded local check; the Khronos validator was not run.
+- Isolated Chromium browser smoke passed: artifact read and real HTTP `409` stale-epoch conflict with the draft preserved; Waterwheel 3D graph data loaded with four receipt nodes and the stored output was inspected; Tidal Grove canvas rendered and orbited; compare/validate/fork/halt returned local model-off receipts; exact-room snapshot and authenticated RoomEventBus SSE replay worked; dropping the backend showed `STALE`, disabled writes and preserved the draft.
+- The latest headless run showed a blank Waterwheel graph canvas, so the harness no longer overwrites its prior image with a blank screenshot. The stored image `evidence/waterwheel-3d-receipt-observatory.png` is preserved from earlier evidence; the latest screenshots are `evidence/tidal-grove-waterworld.png` and `evidence/artifact-viewer-disconnected.png`.
 
-Screenshots: [artifact viewer after conflict and disconnect](evidence/artifact-viewer-disconnected.png) · [Waterwheel 3D graph with recorded output selected](evidence/waterwheel-3d-receipt-observatory.png).
+## Authority and remaining checks
 
-## Boundaries and remaining checks
+The evidence is local to the in-repo prototype and its ephemeral browser fixtures. Relay: **NOT_CONNECTED**. Production authority/current production posture: **NOT_VERIFIED**. Model: **OFF**; inference: **NOT_RUN**. Approval: **NOT_GRANTED**. Independent maker/checker: **NOT_RUN**. No live Systems Room, production browser URL, deployed world, game runtime, OS sandbox, or end-to-end production build pipeline was verified. The scene is blockout geometry rather than finished art. `gitleaks` is not installed in this environment; no current secret scan was run. No Khronos glTF validation was run.
 
-Maker/checker and independent review: **NOT_RUN**. Actual Relay connection and live service: **NOT_CONNECTED / NOT_RUN**. Production identity, current f88 posture, live browser URL, serving checkout, and production authority: **NOT_VERIFIED**. Gitleaks v8.30.1 scanned the folder (178,496 bytes) and staged changes (191,673 bytes): **PASS, 0 findings** in both. TypeScript/build-map checks: **NOT_RUN or unavailable in this checkout**. No Khronos glTF validator was installed; only the structural checks above ran. The glTF blockout was generated and structurally checked, not shown in a browser renderer.
+## Current branch handoff
 
-The local cycle checks a single WASM-4 parser fixture. It does not establish a full build/test/replay pipeline, OS sandbox, human approval, or deployment readiness.
-
-## File and route map
-
-- Envelope and storage: `artifact-store.mjs`, `schemas/artifact-envelope.v1.schema.json`
-- Loopback API: `server.mjs`; `/api/artifacts/:id`, `/api/artifacts/:id/revisions`, `/api/artifacts/:id/stream`
-- Workbench: `viewer/index.html`, `viewer/app.js`, `viewer/browser-smoke.mjs`, `viewer/browser-smoke.py`
-- Receipts and regression: `waterwheel.mjs`, `waterwheel.test.mjs`, `fixtures/wheel-fixtures.json`
-- Typed proposal graph: `bellows.mjs`, `schemas/bellows-proposal.v1.schema.json`, `schemas/bellows-operation.v1.schema.json`
-- Local coordinator read adapter and fixture wiring: `coordination-context.mjs`, `local-cycle.mjs`
-- 3D information viewer: `waterwheel-3d/index.html`, `waterwheel-3d/app.js`, `waterwheel-3d/make_demo.mjs`
-- Room source and generated artifact: `worlds/wayfinder-atelier/scene-manifest.v1.json`, `worlds/wayfinder-atelier/make_gltf.py`, `worlds/wayfinder-atelier/wayfinder-atelier.gltf`
-- Current serving checkout and live browser URL: **NOT VERIFIED**.
+The requested action is to commit the reviewed changes and push only `kael/local-coordination-harness-2026-12-12`. Do not merge to `main` or deploy. The commit SHA and push result are reported in the execution handoff.

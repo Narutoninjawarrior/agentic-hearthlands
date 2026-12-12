@@ -1,6 +1,6 @@
 # Waterwheel local prototype
 
-This directory is an isolated local prototype. The implementation is [waterwheel.mjs](./waterwheel.mjs), its tests are [waterwheel.test.mjs](./waterwheel.test.mjs), and the only owned fixture artifact is [fixtures/wheel-fixtures.json](./fixtures/wheel-fixtures.json). No other repository file is part of this change.
+This directory is an isolated local prototype. The implementation is [waterwheel.mjs](./waterwheel.mjs), its tests are [waterwheel.test.mjs](./waterwheel.test.mjs), and the owned fixture artifact is [fixtures/wheel-fixtures.json](./fixtures/wheel-fixtures.json). The local Systems Room adapter and Tidal Grove world are documented in [README-systems-room.md](./README-systems-room.md); they consume receipts without making them approval or production authority.
 
 ## What it provides
 
@@ -13,6 +13,8 @@ This directory is an isolated local prototype. The implementation is [waterwheel
 - All three tables are append-only: SQLite triggers reject updates and deletes for receipts, model outputs, and regression rows.
 - `runFixtureRegression(...)` hashes artifact bytes + pipeline + fixture name/hash + toolchain into an idempotency key. It compares checker summaries, returns `CHECKED_NOT_APPROVAL` on equality, and on mismatch returns `REVIEW_REQUIRED`, `halted: true`, a diff/diagnosis review packet, `baselineAutoAdvanced: false`, and `approval: NOT_GRANTED`. Receipt and regression insertion share one transaction (or a savepoint when already nested), so a failed or duplicate insertion cannot leave an orphan receipt. A repeated key returns the saved result and performs no second check.
 - `integrationExample()` is a small runnable API example used by the tests.
+
+The Systems Room adapter exposes room-scoped Waterwheel receipt reads and connects model-off Womb1 compare, fork, validate, and halt operations to this receipt store. The adapter is enabled only when explicitly injected into the local prototype server; it does not connect Relay or production services. See [README-systems-room.md](./README-systems-room.md) for the routes and exact authority boundaries.
 
 The checker defaults to the existing `packages/hearth-core/src/wasm4-check.js` parse checker. The manifest points at the checked-in bad-cart fixtures without copying or modifying them. An injected checker is trusted local code supplied by the caller; it is not a sandbox or an authorization boundary. The actual regression compares the artifact's parse summary with the parse summary from the one selected fixture. It does not run a full fixture suite, build, replay, or sandbox. The regression runner performs no shelling out, arbitrary command execution, network access, or model invocation.
 
