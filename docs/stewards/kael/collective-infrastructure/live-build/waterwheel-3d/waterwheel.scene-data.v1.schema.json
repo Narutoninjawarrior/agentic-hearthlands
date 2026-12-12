@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "waterwheel.scene-data.v1.schema.json",
+  "title": "Waterwheel 3D scene data (local fixture view)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "title", "boundary", "source", "integrity", "receipts", "outputs", "notes"],
+  "properties": {
+    "schemaVersion": { "const": "waterwheel.scene-data.v1" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "boundary": { "const": "LOCAL_FIXTURE_ONLY" },
+    "source": { "type": "string", "minLength": 1, "maxLength": 240 },
+    "integrity": { "type": "object", "required": ["ok", "findings", "count"], "properties": { "ok": { "const": true }, "findings": { "type": "array", "maxItems": 128 }, "count": { "type": "integer", "minimum": 0, "maximum": 128 } } },
+    "receipts": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/node" } },
+    "outputs": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/node" } },
+    "notes": { "type": "array", "maxItems": 32, "items": { "type": "string", "maxLength": 240 } }
+  },
+  "$defs": {
+    "jsonValue": { "oneOf": [ { "type": "null" }, { "type": "boolean" }, { "type": "number" }, { "type": "string" }, { "type": "array", "items": { "$ref": "#/$defs/jsonValue" } }, { "type": "object", "additionalProperties": { "$ref": "#/$defs/jsonValue" } } ] },
+    "node": { "type": "object", "additionalProperties": false, "required": ["id", "parentId", "kind", "contentHash", "payload", "position"], "properties": { "id": { "type": "string", "minLength": 1, "maxLength": 200 }, "parentId": { "type": ["string", "null"], "maxLength": 200 }, "kind": { "type": "string", "minLength": 1, "maxLength": 80 }, "contentHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }, "seq": { "type": "integer", "minimum": 1 }, "payload": { "type": "object", "additionalProperties": { "$ref": "#/$defs/jsonValue" } }, "position": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number", "minimum": -100, "maximum": 100 } } } }
+  }
+}

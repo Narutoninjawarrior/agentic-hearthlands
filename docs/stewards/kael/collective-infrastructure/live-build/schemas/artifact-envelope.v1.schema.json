@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "artifact-envelope.v1.schema.json",
+  "title": "Hearth local build artifact envelope v1",
+  "description": "Structural envelope only. Payload semantics remain broad; this prototype accepts no accepted/final status and grants no authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["envelope", "artifactId", "roomSlug", "hearthApiVersion", "epoch", "contentSha256", "parentContentSha256", "kind", "payload", "receipts", "status"],
+  "properties": {
+    "envelope": { "const": "hearth.build-artifact/1" },
+    "artifactId": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "roomSlug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,99}$" },
+    "hearthApiVersion": { "const": "1" },
+    "epoch": { "type": "integer", "minimum": 1 },
+    "contentSha256": { "$ref": "#/$defs/hash" },
+    "parentContentSha256": { "anyOf": [{ "$ref": "#/$defs/hash" }, { "type": "null" }] },
+    "kind": { "enum": ["plan", "decision", "evidence", "receipt", "handoff", "scene3d-room"] },
+    "payload": { "$ref": "#/$defs/jsonValue", "description": "Kind-specific semantic validation is intentionally not implemented." },
+    "receipts": { "type": "array", "items": { "$ref": "#/$defs/jsonValue" } },
+    "status": { "enum": ["draft", "in_review"] }
+  },
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "jsonValue": { "oneOf": [{ "type": "null" }, { "type": "boolean" }, { "type": "number" }, { "type": "string" }, { "type": "array", "items": { "$ref": "#/$defs/jsonValue" } }, { "type": "object", "additionalProperties": { "$ref": "#/$defs/jsonValue" } }] }
+  }
+}

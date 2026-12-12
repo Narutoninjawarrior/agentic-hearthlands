@@ -1,0 +1,19 @@
+{
+  "fixtureSet": "wheel-local-regression-v1",
+  "ownedPrefix": "wheel-",
+  "sourceFixtures": [
+    "../../../../../../packages/hearth-core/fixtures/bad-carts/bad-magic.wasm",
+    "../../../../../../packages/hearth-core/fixtures/bad-carts/bad-version.wasm",
+    "../../../../../../packages/hearth-core/fixtures/bad-carts/duplicate-export.wasm",
+    "../../../../../../packages/hearth-core/fixtures/bad-carts/forbidden-import.wasm",
+    "../../../../../../packages/hearth-core/fixtures/bad-carts/invalid-export-index.wasm",
+    "../../../../../../packages/hearth-core/fixtures/bad-carts/memory-grow.wasm",
+    "../../../../../../packages/hearth-core/fixtures/bad-carts/missing-update.wasm",
+    "../../../../../../packages/hearth-core/fixtures/bad-carts/overlong-leb.wasm",
+    "../../../../../../packages/hearth-core/fixtures/bad-carts/oversize.wasm",
+    "../../../../../../packages/hearth-core/fixtures/bad-carts/truncated-section.wasm",
+    "../../../../../../packages/hearth-core/fixtures/bad-carts/two-page-memory.wasm",
+    "../../../../../../packages/hearth-core/fixtures/bad-carts/wrong-signature.wasm"
+  ],
+  "execution": "This manifest is declarative; Waterwheel never shells out or executes arbitrary fixture commands."
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "hearth.scene3d-room.v1",
+  "roomId": "wayfinder-atelier",
+  "title": "Wayfinder Atelier",
+  "description": "A small navigators' workshop for collaborative planning: warm timber forms, a teal stone floor, an open entry, and a central beacon table. All modeled geometry is a replaceable blockout.",
+  "units": "meters",
+  "upAxis": "Y",
+  "dimensions": { "width": 10, "depth": 10, "height": 5 },
+  "nodes": [
+    { "id": "floor", "name": "Teal stone floor", "assetSlot": "slot:floor", "primitive": "cube", "position": [0, -0.1, 0], "scale": [10, 0.2, 10], "color": "#17313A", "replaceable": true },
+    { "id": "back-wall", "name": "Rear plaster wall", "assetSlot": "slot:rear-wall", "primitive": "cube", "position": [0, 2.5, -4.9], "scale": [10, 5, 0.2], "color": "#D8C8A8", "replaceable": true },
+    { "id": "left-wall", "name": "West plaster wall", "assetSlot": "slot:left-wall", "primitive": "cube", "position": [-4.9, 2.5, 0], "scale": [0.2, 5, 10], "color": "#CBB995", "replaceable": true },
+    { "id": "right-wall", "name": "East plaster wall", "assetSlot": "slot:right-wall", "primitive": "cube", "position": [4.9, 2.5, 0], "scale": [0.2, 5, 10], "color": "#CBB995", "replaceable": true },
+    { "id": "entry-left", "name": "Entry wall left", "assetSlot": "slot:entry-left", "primitive": "cube", "position": [-3.75, 2.5, 4.9], "scale": [2.5, 5, 0.2], "color": "#D8C8A8", "replaceable": true },
+    { "id": "entry-right", "name": "Entry wall right", "assetSlot": "slot:entry-right", "primitive": "cube", "position": [3.75, 2.5, 4.9], "scale": [2.5, 5, 0.2], "color": "#D8C8A8", "replaceable": true },
+    { "id": "entry-lintel", "name": "Timber entry lintel", "assetSlot": "slot:entry-lintel", "primitive": "cube", "position": [0, 4.6, 4.9], "scale": [2.5, 0.8, 0.25], "color": "#80553D", "replaceable": true },
+    { "id": "beacon-plinth", "name": "Beacon table base", "assetSlot": "slot:beacon-plinth", "primitive": "cube", "position": [0, 0.55, -0.25], "scale": [2.2, 1.1, 2.2], "color": "#80553D", "replaceable": true },
+    { "id": "beacon-top", "name": "Replaceable map surface", "assetSlot": "slot:beacon-map-surface", "primitive": "cube", "position": [0, 1.15, -0.25], "scale": [2.6, 0.15, 2.6], "color": "#2B7880", "replaceable": true },
+    { "id": "star-map", "name": "Map board blockout", "assetSlot": "slot:map-board", "primitive": "cube", "position": [0, 2.8, -4.72], "scale": [3.5, 2.1, 0.16], "color": "#244957", "replaceable": true },
+    { "id": "workbench", "name": "Maker workbench blockout", "assetSlot": "slot:workbench", "primitive": "cube", "position": [3.0, 0.7, -1.8], "scale": [2.2, 1.4, 1.2], "color": "#986746", "replaceable": true },
+    { "id": "bench-seat", "name": "Bench seat blockout", "assetSlot": "slot:bench-seat", "primitive": "cube", "position": [3.0, 0.32, -0.65], "scale": [1.8, 0.35, 0.55], "color": "#B78458", "replaceable": true },
+    { "id": "lantern-west", "name": "West lantern placeholder", "assetSlot": "slot:lantern-west", "primitive": "cube", "position": [-3.4, 3.8, -4.72], "scale": [0.35, 0.65, 0.35], "color": "#E8B96A", "replaceable": true },
+    { "id": "lantern-east", "name": "East lantern placeholder", "assetSlot": "slot:lantern-east", "primitive": "cube", "position": [3.4, 3.8, -4.72], "scale": [0.35, 0.65, 0.35], "color": "#E8B96A", "replaceable": true }
+  ],
+  "notes": [
+    "Entry faces +Z; the front doorway is intentionally open.",
+    "Geometry uses cubes only so the blockout is engine-neutral and easy to replace.",
+    "No generated assets, scripts, URLs, behavior, or game-engine runtime are included."
+  ]
+}

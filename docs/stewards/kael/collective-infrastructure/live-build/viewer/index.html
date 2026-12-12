@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Kael — Collective Infrastructure Viewer</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div>
+        <p class="eyebrow">KAEL / COLLECTIVE INFRASTRUCTURE</p>
+        <h1>Read-only artifact workbench</h1>
+        <p class="lede">A local-test-server viewer for inspecting an artifact envelope, its evidence, and a bounded draft.</p>
+      </div>
+      <div id="connectionBadge" class="status-badge stale" role="status" aria-live="polite">STALE — NOT CONNECTED</div>
+    </header>
+
+    <section class="notice warning" aria-labelledby="safety-title">
+      <h2 id="safety-title">Offline safety gate</h2>
+      <p id="safetyText">No local test server is connected. The view is stale, reads are unavailable, and writes are disabled. No current-accepted badge is shown.</p>
+    </section>
+
+    <section class="toolbar panel" aria-labelledby="controls-title">
+      <div class="section-heading"><h2 id="controls-title">Local test adapter</h2><span class="microcopy">same-origin only</span></div>
+      <div class="controls-grid">
+        <label>Artifact ID<input id="artifactId" value="demo-artifact" maxlength="96" autocomplete="off"></label>
+        <button id="connectButton" type="button">Connect to local test server</button>
+        <button id="refreshButton" type="button" disabled>Refresh reads</button>
+      </div>
+      <p class="help">The adapter uses GET <code>/api/artifacts/:id</code> and GET <code>/api/artifacts/:id/revisions</code>. It never follows a cross-origin URL or stores credentials.</p>
+      <p id="activity" class="activity" role="status" aria-live="polite">Waiting for an injected local test server.</p>
+    </section>
+
+    <div class="two-col">
+      <section class="panel" aria-labelledby="envelope-title">
+        <div class="section-heading"><h2 id="envelope-title">Selected artifact envelope</h2><span id="artifactReadState" class="pill">NOT_RUN</span></div>
+        <dl id="envelope" class="facts"><div><dt>Artifact</dt><dd>—</dd></div><div><dt>Revision</dt><dd>—</dd></div><div><dt>Epoch</dt><dd>—</dd></div><div><dt>Content SHA-256</dt><dd>—</dd></div><div><dt>Parent</dt><dd>—</dd></div></dl>
+        <h3>Pairwise revisions</h3><div id="pairwise" class="revision-list"><p class="muted">NOT_RUN — no read has been performed.</p></div>
+      </section>
+
+      <section class="panel" aria-labelledby="receipts-title">
+        <div class="section-heading"><h2 id="receipts-title">Receipt tree / checkpoints</h2><span class="pill">READ-ONLY</span></div>
+        <div id="receiptTree" class="tree"><p class="muted">No receipt data loaded.</p></div>
+        <div class="check-grid"><div><span class="label">Independent maker</span><strong>NOT_RUN</strong></div><div><span class="label">Independent checker</span><strong>NOT_RUN</strong></div><div><span class="label">Actual Relay</span><strong>NOT_RUN</strong></div></div>
+      </section>
+    </div>
+
+    <section class="panel draft-panel" aria-labelledby="draft-title">
+      <div class="section-heading"><div><h2 id="draft-title">Bounded editable demo payload draft</h2><p class="help">Draft is local to this page until an explicit PATCH succeeds. It is never overwritten by a failed response.</p></div><span id="writeState" class="pill disabled">WRITE DISABLED</span></div>
+      <label for="payloadDraft">Payload JSON <span class="microcopy">max 4,096 characters</span></label>
+      <textarea id="payloadDraft" maxlength="4096" spellcheck="false">{
+  "demo": true,
+  "note": "bounded local draft"
+}</textarea>
+      <div class="write-row"><button id="patchButton" type="button" disabled>PATCH draft</button><span id="patchResult" class="activity" role="status" aria-live="polite">Requires connected state plus expected epoch and content hash.</span></div>
+      <details><summary>PATCH contract preview</summary><pre id="patchPreview">{
+  "expectedEpoch": null,
+  "expectedContentSha256": null,
+  "payload": { }
+}</pre></details>
+    </section>
+
+    <footer><span>Future injected local test server only.</span><span>Never a production connection.</span></footer>
+  </main>
+  <script src="./app.js" defer></script>
+</body>
+</html>

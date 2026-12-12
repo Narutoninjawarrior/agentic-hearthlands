@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hearth.build-artifact/1",
+  "title": "Hearth Build Artifact Envelope v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["envelope", "artifactId", "roomSlug", "hearthApiVersion", "epoch", "contentSha256", "parentContentSha256", "kind", "payload", "receipts", "status"],
+  "properties": {
+    "envelope": { "const": "hearth.build-artifact/1" },
+    "artifactId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$" },
+    "roomSlug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,99}$" },
+    "hearthApiVersion": { "const": "1" },
+    "epoch": { "type": "integer", "minimum": 1 },
+    "contentSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "parentContentSha256": { "anyOf": [{ "type": "null" }, { "type": "string", "pattern": "^[0-9a-f]{64}$" }] },
+    "kind": { "enum": ["plan", "decision", "evidence", "receipt", "handoff"] },
+    "payload": {},
+    "receipts": { "type": "array", "items": { "type": "object" } },
+    "status": { "enum": ["draft", "in_review"] }
+  },
+  "description": "Payload schemas are intentionally broad in this security prototype; kind-specific semantic validation is not implemented. No accepted/final status is supported."
+}

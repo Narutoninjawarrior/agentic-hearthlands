@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bellows-operation.v1.schema.json",
+  "title": "Bellows operation vocabulary",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "component", "action", "dependsOn", "capabilities", "artifactHashes", "args", "cost", "bytes"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9._:-]{0,95}$" },
+    "component": { "enum": ["form", "data-pipeline", "wasm4-metadata", "scene3d"] },
+    "action": { "enum": ["form.define", "pipeline.map", "pipeline.filter", "wasm4.describe", "scene3d.describe-room"] },
+    "dependsOn": { "type": "array", "maxItems": 16, "items": { "type": "string" } },
+    "capabilities": { "type": "array", "maxItems": 8, "items": { "enum": ["proposal:read-artifacts", "proposal:define-form", "proposal:transform-data", "proposal:describe-wasm4", "proposal:describe-scene3d"] } },
+    "artifactHashes": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "string", "pattern": "^[a-f0-9]{64}$" } },
+    "args": { "type": "object" },
+    "cost": { "type": "integer", "minimum": 0, "maximum": 10000 },
+    "bytes": { "type": "integer", "minimum": 0, "maximum": 10000000 }
+  }
+}

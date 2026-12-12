@@ -1,0 +1,646 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Wayfinder Atelier local blockout generator"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Wayfinder Atelier",
+      "nodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "extras": {
+        "roomId": "wayfinder-atelier",
+        "schemaVersion": "hearth.scene3d-room.v1",
+        "units": "meters",
+        "upAxis": "Y",
+        "dimensions": {
+          "width": 10,
+          "depth": 10,
+          "height": 5
+        },
+        "description": "A small navigators' workshop for collaborative planning: warm timber forms, a teal stone floor, an open entry, and a central beacon table. All modeled geometry is a replaceable blockout.",
+        "blockoutOnly": true
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Teal stone floor",
+      "mesh": 0,
+      "translation": [
+        0,
+        -0.1,
+        0
+      ],
+      "scale": [
+        10,
+        0.2,
+        10
+      ],
+      "extras": {
+        "nodeId": "floor",
+        "assetSlot": "slot:floor",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    },
+    {
+      "name": "Rear plaster wall",
+      "mesh": 1,
+      "translation": [
+        0,
+        2.5,
+        -4.9
+      ],
+      "scale": [
+        10,
+        5,
+        0.2
+      ],
+      "extras": {
+        "nodeId": "back-wall",
+        "assetSlot": "slot:rear-wall",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    },
+    {
+      "name": "West plaster wall",
+      "mesh": 2,
+      "translation": [
+        -4.9,
+        2.5,
+        0
+      ],
+      "scale": [
+        0.2,
+        5,
+        10
+      ],
+      "extras": {
+        "nodeId": "left-wall",
+        "assetSlot": "slot:left-wall",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    },
+    {
+      "name": "East plaster wall",
+      "mesh": 2,
+      "translation": [
+        4.9,
+        2.5,
+        0
+      ],
+      "scale": [
+        0.2,
+        5,
+        10
+      ],
+      "extras": {
+        "nodeId": "right-wall",
+        "assetSlot": "slot:right-wall",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    },
+    {
+      "name": "Entry wall left",
+      "mesh": 1,
+      "translation": [
+        -3.75,
+        2.5,
+        4.9
+      ],
+      "scale": [
+        2.5,
+        5,
+        0.2
+      ],
+      "extras": {
+        "nodeId": "entry-left",
+        "assetSlot": "slot:entry-left",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    },
+    {
+      "name": "Entry wall right",
+      "mesh": 1,
+      "translation": [
+        3.75,
+        2.5,
+        4.9
+      ],
+      "scale": [
+        2.5,
+        5,
+        0.2
+      ],
+      "extras": {
+        "nodeId": "entry-right",
+        "assetSlot": "slot:entry-right",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    },
+    {
+      "name": "Timber entry lintel",
+      "mesh": 3,
+      "translation": [
+        0,
+        4.6,
+        4.9
+      ],
+      "scale": [
+        2.5,
+        0.8,
+        0.25
+      ],
+      "extras": {
+        "nodeId": "entry-lintel",
+        "assetSlot": "slot:entry-lintel",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    },
+    {
+      "name": "Beacon table base",
+      "mesh": 3,
+      "translation": [
+        0,
+        0.55,
+        -0.25
+      ],
+      "scale": [
+        2.2,
+        1.1,
+        2.2
+      ],
+      "extras": {
+        "nodeId": "beacon-plinth",
+        "assetSlot": "slot:beacon-plinth",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    },
+    {
+      "name": "Replaceable map surface",
+      "mesh": 4,
+      "translation": [
+        0,
+        1.15,
+        -0.25
+      ],
+      "scale": [
+        2.6,
+        0.15,
+        2.6
+      ],
+      "extras": {
+        "nodeId": "beacon-top",
+        "assetSlot": "slot:beacon-map-surface",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    },
+    {
+      "name": "Map board blockout",
+      "mesh": 5,
+      "translation": [
+        0,
+        2.8,
+        -4.72
+      ],
+      "scale": [
+        3.5,
+        2.1,
+        0.16
+      ],
+      "extras": {
+        "nodeId": "star-map",
+        "assetSlot": "slot:map-board",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    },
+    {
+      "name": "Maker workbench blockout",
+      "mesh": 6,
+      "translation": [
+        3.0,
+        0.7,
+        -1.8
+      ],
+      "scale": [
+        2.2,
+        1.4,
+        1.2
+      ],
+      "extras": {
+        "nodeId": "workbench",
+        "assetSlot": "slot:workbench",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    },
+    {
+      "name": "Bench seat blockout",
+      "mesh": 7,
+      "translation": [
+        3.0,
+        0.32,
+        -0.65
+      ],
+      "scale": [
+        1.8,
+        0.35,
+        0.55
+      ],
+      "extras": {
+        "nodeId": "bench-seat",
+        "assetSlot": "slot:bench-seat",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    },
+    {
+      "name": "West lantern placeholder",
+      "mesh": 8,
+      "translation": [
+        -3.4,
+        3.8,
+        -4.72
+      ],
+      "scale": [
+        0.35,
+        0.65,
+        0.35
+      ],
+      "extras": {
+        "nodeId": "lantern-west",
+        "assetSlot": "slot:lantern-west",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    },
+    {
+      "name": "East lantern placeholder",
+      "mesh": 8,
+      "translation": [
+        3.4,
+        3.8,
+        -4.72
+      ],
+      "scale": [
+        0.35,
+        0.65,
+        0.35
+      ],
+      "extras": {
+        "nodeId": "lantern-east",
+        "assetSlot": "slot:lantern-east",
+        "primitive": "cube",
+        "replaceable": true
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Cube blockout #17313A",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 0,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Cube blockout #D8C8A8",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 1,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Cube blockout #CBB995",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 2,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Cube blockout #80553D",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 3,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Cube blockout #2B7880",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 4,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Cube blockout #244957",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 5,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Cube blockout #986746",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 6,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Cube blockout #B78458",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 7,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Cube blockout #E8B96A",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 8,
+          "mode": 4
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "Blockout #17313A",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.09019607843137255,
+          0.19215686274509805,
+          0.22745098039215686,
+          1
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.9
+      },
+      "doubleSided": true
+    },
+    {
+      "name": "Blockout #D8C8A8",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.8470588235294118,
+          0.7843137254901961,
+          0.6588235294117647,
+          1
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.9
+      },
+      "doubleSided": true
+    },
+    {
+      "name": "Blockout #CBB995",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.796078431372549,
+          0.7254901960784313,
+          0.5843137254901961,
+          1
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.9
+      },
+      "doubleSided": true
+    },
+    {
+      "name": "Blockout #80553D",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.5019607843137255,
+          0.3333333333333333,
+          0.23921568627450981,
+          1
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.9
+      },
+      "doubleSided": true
+    },
+    {
+      "name": "Blockout #2B7880",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.16862745098039217,
+          0.47058823529411764,
+          0.5019607843137255,
+          1
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.9
+      },
+      "doubleSided": true
+    },
+    {
+      "name": "Blockout #244957",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.1411764705882353,
+          0.28627450980392155,
+          0.3411764705882353,
+          1
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.9
+      },
+      "doubleSided": true
+    },
+    {
+      "name": "Blockout #986746",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.596078431372549,
+          0.403921568627451,
+          0.27450980392156865,
+          1
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.9
+      },
+      "doubleSided": true
+    },
+    {
+      "name": "Blockout #B78458",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.7176470588235294,
+          0.5176470588235295,
+          0.34509803921568627,
+          1
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.9
+      },
+      "doubleSided": true
+    },
+    {
+      "name": "Blockout #E8B96A",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.9098039215686274,
+          0.7254901960784313,
+          0.41568627450980394,
+          1
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.9
+      },
+      "doubleSided": true
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 648,
+      "uri": "data:application/octet-stream;base64,AAAAPwAAAL8AAAC/AAAAPwAAAD8AAAC/AAAAPwAAAD8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAvwAAAD8AAAC/AAAAvwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAPwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAPwAAAD8AAAA/AAAAvwAAAD8AAAA/AAAAvwAAAL8AAAA/AAAAvwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAPwAAAL8AAAC/AACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcA"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 288,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 576,
+      "byteLength": 72,
+      "target": 34963
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3",
+      "min": [
+        -0.5,
+        -0.5,
+        -0.5
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5123,
+      "count": 36,
+      "type": "SCALAR",
+      "min": [
+        0
+      ],
+      "max": [
+        23
+      ]
+    }
+  ],
+  "extras": {
+    "sourceManifest": "scene-manifest.v1.json",
+    "sourceSha256": "656d602890b531c51b84a81a4869fc8f78f4ac5b021dcd8f186eabd21212cde5",
+    "allGeometryReplaceable": true
+  }
+}

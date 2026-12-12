@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Waterwheel 3D Receipt Observatory</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="layout">
+    <header class="topbar">
+      <div><p class="eyebrow">LOCAL BUILD / WATERWHEEL</p><h1>Receipt Observatory</h1><p class="lede">A rotatable 3D map of immutable receipt branches and recorded outputs.</p></div>
+      <span id="boundary" class="boundary">LOCAL FIXTURE ONLY</span>
+    </header>
+    <section class="toolbar" aria-label="Dataset controls">
+      <button id="loadDemo" type="button">Load local Waterwheel example</button>
+      <label class="file-button">Open scene JSON<input id="fileInput" type="file" accept="application/json,.json"></label>
+      <span id="integrity" class="integrity">NO DATA</span>
+      <span class="hint">Drag to orbit · scroll to zoom · click a node for its receipt</span>
+    </section>
+    <div class="workspace">
+      <section class="stage" aria-label="Interactive three-dimensional receipt graph">
+        <canvas id="scene" aria-label="3D receipt tree"></canvas>
+        <div id="empty" class="empty">Load the included local Waterwheel example or open a `waterwheel.scene-data.v1` JSON export.</div>
+        <div class="legend"><span><i class="swatch teal"></i>Receipt</span><span><i class="swatch amber"></i>Recorded model step</span><span><i class="swatch copper"></i>Fork</span><span><i class="swatch mint"></i>Stored output</span></div>
+      </section>
+      <aside class="inspector" aria-live="polite">
+        <p class="eyebrow">INSPECTED NODE</p><h2 id="nodeTitle">No selection</h2>
+        <p id="nodeKind" class="muted">Select a 3D node to inspect its linked data.</p>
+        <dl id="facts"><div><dt>Receipt / output ID</dt><dd>—</dd></div><div><dt>Parent</dt><dd>—</dd></div><div><dt>Content hash</dt><dd>—</dd></div><div><dt>Scene boundary</dt><dd>—</dd></div></dl>
+        <h3>Stored payload</h3><pre id="payload">No data loaded.</pre>
+        <p id="sceneNotes" class="note"></p>
+      </aside>
+    </div>
+    <footer><span>Schema-gated JSON input; text rendered as text only.</span><span>No network, model calls, or external app execution.</span></footer>
+  </main>
+  <script src="./app.js" defer></script>
+</body>
+</html>
