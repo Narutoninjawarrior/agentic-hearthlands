@@ -1,5 +1,5 @@
 import { createReceipt } from '../../../packages/hearth-core/src/wasm4-check.js';
-import { inspectSelectedWasmArtifact, importLocalWasmReceiptClaim, verifyLocalWasmReceiptEnvelope } from './local-wasm-receipt.mjs';
+import { inspectSelectedWasmArtifact, importLocalWasmReceiptClaim, validateLocalWasmReceiptEnvelope, verifyLocalWasmReceiptEnvelope } from './local-wasm-receipt.mjs';
 
 const api = Object.freeze({
   async inspect(file) {
@@ -11,4 +11,4 @@ const api = Object.freeze({
 });
 
 globalThis.KaelCartridgeIntake = api;
-globalThis.KaelWasmReceiptBridge = Object.freeze({ inspectSelectedWasmArtifact, importLocalWasmReceiptClaim, verifyLocalWasmReceiptEnvelope });
+globalThis.KaelWasmReceiptBridge = Object.freeze({ inspectSelectedWasmArtifact, importLocalWasmReceiptClaim, validateLocalWasmReceiptEnvelope, verifyLocalWasmReceiptEnvelope });

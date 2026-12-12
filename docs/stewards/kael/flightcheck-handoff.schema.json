@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "flightcheck-handoff.schema.json",
+  "title": "Kael local Flight-check handoff package",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "createdAt", "evidenceClass", "project", "contracts", "artifact", "artifactBytes", "flightCheck", "boundary"],
+  "properties": {
+    "format": { "const": "hearthlands-kael-flightcheck-handoff" },
+    "version": { "const": 1 },
+    "createdAt": { "type": "string", "format": "date-time", "maxLength": 80 },
+    "evidenceClass": { "const": "LOCAL_HANDOFF_EXPORT" },
+    "project": { "$ref": "#/$defs/project" },
+    "contracts": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/contract" } },
+    "artifact": { "$ref": "#/$defs/artifact" },
+    "artifactBytes": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/artifactBytes" }
+      ]
+    },
+    "flightCheck": { "$ref": "#/$defs/flightCheck" },
+    "boundary": { "$ref": "#/$defs/boundary" }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[A-Za-z0-9._:-]+$" },
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "strings": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 500 } },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "summary", "stage", "tags", "evidenceClass"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 10000 },
+        "stage": { "enum": ["idea", "active", "paused", "complete"] },
+        "tags": { "type": "array", "maxItems": 40, "items": { "type": "string", "maxLength": 48 } },
+        "evidenceClass": { "enum": ["USER_LOCAL", "IMPORTED_UNVERIFIED", "ILLUSTRATIVE_DEMO"] }
+      }
+    },
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "projectId", "title", "purpose", "agentTarget", "reviewerTarget", "version", "contentSha256", "scopeIn", "scopeOut", "inputs", "deliverables", "acceptance", "stopConditions", "riskLevel", "status", "greenlightStatus", "evidenceClass"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "projectId": { "$ref": "#/$defs/id" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "purpose": { "type": "string", "maxLength": 10000 },
+        "agentTarget": { "type": "string", "maxLength": 120 },
+        "reviewerTarget": { "type": "string", "maxLength": 120 },
+        "version": { "type": "integer", "minimum": 1 },
+        "contentSha256": { "$ref": "#/$defs/sha256" },
+        "scopeIn": { "$ref": "#/$defs/strings" },
+        "scopeOut": { "$ref": "#/$defs/strings" },
+        "inputs": { "$ref": "#/$defs/strings" },
+        "deliverables": { "$ref": "#/$defs/strings" },
+        "acceptance": { "$ref": "#/$defs/strings" },
+        "stopConditions": { "$ref": "#/$defs/strings" },
+        "riskLevel": { "enum": ["low", "medium", "high"] },
+        "status": { "enum": ["draft", "ready_for_greenlight", "greenlit_local", "in_progress_local", "review_local", "complete_local", "blocked_local"] },
+        "greenlightStatus": { "enum": ["not_given", "given_local"] },
+        "evidenceClass": { "enum": ["USER_LOCAL", "IMPORTED_UNVERIFIED", "ILLUSTRATIVE_DEMO"] }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "projectId", "title", "fileName", "mediaType", "byteSize", "sha256", "sourceType", "evidenceClass"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "projectId": { "$ref": "#/$defs/id" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "\\.[wW][aA][sS][mM]$" },
+        "mediaType": { "type": "string", "maxLength": 120 },
+        "byteSize": { "type": "integer", "minimum": 0, "maximum": 3145728 },
+        "sha256": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/sha256" }] },
+        "sourceType": { "enum": ["local-file", "imported"] },
+        "evidenceClass": { "enum": ["USER_LOCAL_FILE", "IMPORTED_UNVERIFIED"] }
+      }
+    },
+    "artifactBytes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["encoding", "data"],
+      "properties": {
+        "encoding": { "const": "base64" },
+        "data": { "type": "string", "maxLength": 4194304, "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$" }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifactSha256", "sizeBytes", "checkId", "checkVersion", "result", "findings", "logSha256", "toolkitHead", "recorderPrincipal", "receiptId"],
+      "properties": {
+        "artifactSha256": { "$ref": "#/$defs/sha256" },
+        "sizeBytes": { "type": "integer", "minimum": 0, "maximum": 3145728 },
+        "checkId": { "const": "wasm4-parse" },
+        "checkVersion": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "result": { "enum": ["PASS", "FAIL"] },
+        "findings": { "type": "array", "maxItems": 10000, "items": { "type": "object", "additionalProperties": false, "required": ["code", "detail"], "properties": { "code": { "type": "string", "minLength": 1, "maxLength": 100 }, "detail": { "type": "string", "maxLength": 2000 } } } },
+        "logSha256": { "$ref": "#/$defs/sha256" },
+        "toolkitHead": { "type": "string" },
+        "recorderPrincipal": { "type": "string" },
+        "receiptId": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "receiptEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "version", "projectId", "artifactId", "evidenceClass", "mode", "outcome", "receipt"],
+      "properties": {
+        "format": { "const": "hearthlands-kael-local-wasm4-receipt" },
+        "version": { "const": 1 },
+        "projectId": { "$ref": "#/$defs/id" },
+        "artifactId": { "$ref": "#/$defs/id" },
+        "evidenceClass": { "enum": ["OBSERVED_LOCAL", "IMPORTED_UNVERIFIED"] },
+        "mode": { "const": "PARSE_ONLY" },
+        "outcome": { "enum": ["PARSE_ONLY_PASS", "PARSE_ONLY_FAIL"] },
+        "receipt": { "$ref": "#/$defs/receipt" }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "state", "evidenceClass", "detail", "sourceIds"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "state": { "enum": ["PASS_LOCAL", "SELF_RECORDED", "GAP", "BLOCKED", "UNVERIFIED", "ILLUSTRATIVE", "NOT_RUN"] },
+        "evidenceClass": { "enum": ["OBSERVED_LOCAL", "OBSERVED_SOURCE", "PROPOSED", "IMPORTED_UNVERIFIED", "ILLUSTRATIVE_DEMO", "DIRECT_TEST", "NOT_RUN"] },
+        "detail": { "type": "string", "maxLength": 10000 },
+        "sourceIds": { "type": "array", "maxItems": 3000, "items": { "type": "string", "maxLength": 120 } }
+      }
+    },
+    "receiptCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projectId", "artifactId", "mode", "state", "evidenceClass", "byteIntegrity", "detail", "priorEnvelopeDisposition", "envelope"],
+      "properties": {
+        "projectId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id" }] },
+        "artifactId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id" }] },
+        "mode": { "const": "PARSE_ONLY" },
+        "state": { "enum": ["PARSE_ONLY_PASS", "PARSE_ONLY_FAIL", "NOT_RUN", "GAP"] },
+        "evidenceClass": { "enum": ["OBSERVED_LOCAL", "IMPORTED_UNVERIFIED", "NOT_RUN"] },
+        "byteIntegrity": { "enum": ["MATCH", "MISMATCH", "NOT_RUN"] },
+        "detail": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "priorEnvelopeDisposition": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 200 }] },
+        "envelope": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/receiptEnvelope" }] }
+      }
+    },
+    "flightCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projectId", "projectTitle", "mode", "outcome", "checks", "liveStatus", "executionStatus", "summary", "wasmReceiptCheck"],
+      "properties": {
+        "projectId": { "$ref": "#/$defs/id" },
+        "projectTitle": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 120 }] },
+        "mode": { "const": "OFFLINE_LOCAL_RECORD_EVALUATION" },
+        "outcome": { "enum": ["PROJECT_NOT_SELECTED", "LOCAL_INPUTS_NEEDED", "LOCAL_RECORDS_REVIEWABLE"] },
+        "checks": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/check" } },
+        "liveStatus": { "const": "NOT_RUN" },
+        "executionStatus": { "const": "NOT_RUN" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "wasmReceiptCheck": { "$ref": "#/$defs/receiptCheck" }
+      }
+    },
+    "boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["identityAndRoomAuthorization", "runtimeExecution", "agentDispatch", "independentReview", "livePosture", "liveEvents", "reportAuthenticity"],
+      "properties": {
+        "identityAndRoomAuthorization": { "const": "NOT_RUN" },
+        "runtimeExecution": { "const": "NOT_RUN" },
+        "agentDispatch": { "const": "NOT_RUN" },
+        "independentReview": { "const": "NOT_RUN" },
+        "livePosture": { "const": "NOT_RUN" },
+        "liveEvents": { "const": "NOT_RUN" },
+        "reportAuthenticity": { "const": "NOT_RUN" }
+      }
+    }
+  }
+}

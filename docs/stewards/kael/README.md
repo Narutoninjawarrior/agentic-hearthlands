@@ -10,10 +10,10 @@ Use **Import / Export** to exchange the versioned JSON bundle. An export can inc
 
 ## What is real in this deliverable
 
-- The HTML, CSS, application JavaScript, shared bundle validator, JSON Schema, example dataset, verifier, and one-shot build brief are checked-in files.
+- The HTML, CSS, application JavaScript, shared bundle validator, workbench and handoff JSON Schemas, example dataset, verifier, and one-shot build briefs are checked-in files.
 - Local browser interactions create and update records in IndexedDB. A selected file is read by the browser, indexed locally, and assigned a SHA-256 digest when Web Crypto is available.
 - Search, project association, artifact intake, editable contract scope, a local-only greenlight state, checkpoint notes, and JSON import/export are implemented in the prototype.
-- The `verify.mjs` checks are locally executable and exercise valid JSON round-trips, malformed bundles, cross-project checkpoint links, and save-failure rollback behavior in addition to static boundaries.
+- The `verify.mjs` checks are locally executable and exercise the versioned handoff schema, valid JSON round-trips, malformed bundles, cross-project checkpoint links, and save-failure rollback behavior in addition to static boundaries. `handoff-package.test.mjs` covers report validation, missing/mismatched bytes, and shared receipt rechecks.
 
 ## What is local-only or illustrative
 
@@ -35,14 +35,22 @@ Do not connect this prototype to server endpoints or add another authority layer
 
 ## Bundle format
 
-`schema.json` is JSON Schema Draft 2020-12. `demo-data.json` is a complete synthetic package in format `hearthlands-kael-workbench`, version `2`. Contracts carry a version and canonical content hash; any local greenlight is bound to both, and editing the contract invalidates it. Version-1 bundles go through an explicit migration that recomputes contract hashes and invalidates greenlights that were not bound to the migrated content. The bundle separates projects, artifacts, contracts, checkpoints, events, and optional embedded attachments. Record evidence classes distinguish demo data, user-local inputs, and imported-but-unverified material. An optional versioned local WASM-4 receipt envelope may accompany an artifact record; it is metadata, not embedded file bytes.
+`schema.json` is JSON Schema Draft 2020-12. `demo-data.json` is a complete synthetic package in format `hearthlands-kael-workbench`, version `2`. Contracts carry a version and canonical content hash; any local greenlight is bound to both, and editing the contract invalidates it. Version-1 bundles go through an explicit migration that recomputes contract hashes and invalidates greenlights that were not bound to the migrated content. The bundle separates projects, artifacts, contracts, checkpoints, events, and optional embedded attachments. Record evidence classes distinguish demo data, user-local inputs, and imported-but-unverified material. An optional versioned local WASM-4 receipt envelope may accompany an artifact record; it is metadata, not embedded file bytes. Flight-check reports use the separate closed Draft 2020-12 `flightcheck-handoff.schema.json` and runtime validator in `handoff-package.js`.
 
 
 ## Offline flight-check & workboard
 
 The **Flight-check board** adds a runnable, local-only review surface for a project already in this browser. Choose the project explicitly and run a local record check. It inspects project links, contract fields, artifact provenance, available user-selected file bytes, and checkpoint notes. If local bytes are present, it recomputes their SHA-256 and compares it with the saved digest; a match is only byte-integrity evidence for this browser’s current file.
 
-For the separate WASM-4 receipt, select one non-demo `.wasm` artifact linked to that project. The shared `wasm4-parse` checker reads a single local blob snapshot, binds the receipt to the artifact’s saved size and SHA-256, then verifies the canonical receipt against those same bytes. The result is labeled `PARSE_ONLY_PASS` or `PARSE_ONLY_FAIL` and exported with the Flight-check JSON; this does not instantiate or execute the module. Flight-check JSON contains receipt metadata, not artifact bytes, so a copied receipt is an unverified claim until matching bytes are available and checked; absent bytes remain `IMPORTED_UNVERIFIED` / `NOT_RUN`. When bytes are included in a workbench bundle, that remains a separate explicit “include local file bytes” choice.
+For the separate WASM-4 receipt, select one non-demo `.wasm` artifact linked to that project. The shared `wasm4-parse` checker reads a single local blob snapshot, binds the receipt to the artifact’s saved size and SHA-256, then verifies the canonical receipt against those same bytes. The result is labeled `PARSE_ONLY_PASS` or `PARSE_ONLY_FAIL`; this does not instantiate or execute the module.
+
+### Portable Flight-check handoff
+
+After selecting the project and linked `.wasm` artifact and running the local check, **Export versioned handoff** creates a closed v1 JSON package containing the project snapshot, all contracts linked to that project, artifact metadata, and the Flight-check result. Artifact bytes are omitted by default; the checkbox is an explicit opt-in and exporting them requires the currently stored bytes to match the artifact's saved size and SHA-256. Full workbench export now stops rather than silently omitting a missing referenced blob.
+
+**Import handoff JSON** validates the package shape and project/artifact associations. With embedded bytes, it recomputes byte size/SHA-256 and asks the shared receipt verifier to recompute the parse-only receipt. Without embedded bytes, it records `IMPORTED_UNVERIFIED` / `NOT_RUN` and offers a separate matching `.wasm` file selection. A digest match or receipt recheck does not authenticate the report, project identity, room access, author, reviewer, or any other claim in the package. Report authenticity, identity/room authorization, runtime execution, agent dispatch, independent review, live posture, and events remain `NOT_RUN`.
+
+**Source map:** the board and handoff controls are rendered in `app.js`; project, contract, artifact, and result records come from the existing local manifest/IndexedDB blob store; `cartridge-intake.mjs` exposes the shared receipt-shape validator and exact-byte verifier from `local-wasm-receipt.mjs`; `handoff-package.js` creates, validates, and rechecks the v1 package; `flightcheck-handoff.schema.json` defines its closed package contract; `handoff-package.test.mjs` covers import/export logic; `verify.mjs` checks schema alignment, local-only wiring, and missing-blob behavior. There are no service routes or network integrations added.
 
 The check asks for an objective, in/out scope, inputs, deliverables, acceptance checks, checkpoints, a reviewer target distinct under case/whitespace normalization, and stop conditions. Version 2 requires the reviewer, stop-condition, version, and content-hash fields. A slice card can prefill a local draft contract for the selected project. Saving that draft does not approve it, dispatch an agent, or run a build.
 
@@ -53,7 +61,10 @@ The board’s only aggregate outcomes are `PROJECT_NOT_SELECTED`, `LOCAL_INPUTS_
 ```sh
 node compile-plan.mjs
 node --test flight-check.test.mjs
+node --test handoff-package.test.mjs
 node verify.mjs
 ```
+
+For a real loopback browser acceptance run, from the repository root run `npm run build:carts && node docs/stewards/kael/handoff-browser-smoke.mjs`. It launches Chromium against an OS-assigned `127.0.0.1` port, serves only the allowlisted local app/parser files, and exercises IndexedDB creation, Flight-check, metadata and embedded-byte handoffs, import/recheck, reload, and missing-blob export failure. Chromium is an optional test prerequisite; the regular `npm run check` does not launch a browser.
 
 The plan’s external references are ordinary links; the prototype does not load them automatically. A person may open one by clicking it. The dependency reasoning and explicit NOT_RUN matrix are in [FLIGHTCHECK-DEPENDENCY-CHARTER.md](FLIGHTCHECK-DEPENDENCY-CHARTER.md). This addition remains inside this folder and does not inspect or integrate the active One Cart or serving checkout.

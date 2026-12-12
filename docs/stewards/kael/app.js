@@ -21,6 +21,7 @@
   let flightCheckProjectId = '';
   let flightCheckArtifactId = '';
   let flightCheckResult = null;
+  let handoffImportState = null;
 
   const now = () => new Date().toISOString();
   const makeId = (prefix) => `${prefix}:${globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`}`;
@@ -498,7 +499,7 @@
     const gate = plan.preconditions.map((condition) => `<div class="gate-row"><div>${badge(condition.status)}<strong>${escapeHtml(condition.title)}</strong></div><p>${escapeHtml(condition.reason)}</p><small>Required before: ${condition.requiredBefore.map((id) => `Slice ${String(plan.slices.find((slice) => slice.id === id)?.number ?? '?').padStart(2, '0')}`).join(', ')}</small></div>`).join('');
     const sources = plan.sources.map((source) => `<li><a href="${escapeHtml(source.url)}" target="_blank" rel="noreferrer">${escapeHtml(source.title)}</a> — ${escapeHtml(source.use)}</li>`).join('');
     const actions = `<button class="button button-primary" id="run-flightcheck" type="button" ${flightCheckProjectId ? '' : 'disabled'}>Run local record check</button>`;
-    return `${pageHeading('OFFLINE ONLY · LOCAL RECORDS', 'Flight-check & workboard', 'A dependency-ordered map of the twelve proposed slices, plus a local structural review of one selected project. A slice leaves NOT_RUN only when a ledger receipt verifies; no ledger is connected here.', actions)}<div class="flight-boundary"><strong>Boundary:</strong> This browser does not call Hearthlands, open a room, dispatch an agent, execute WASM/WASI, or probe a runtime. Local greenlights and file hashes are not server approval, proof of authorship, or proof of execution.</div><section class="panel flight-picker"><div class="panel-head"><h2>Choose a project for local review</h2><span class="subtle">No automatic fallback</span></div><div class="flight-picker-body"><label for="flightcheck-project">Project record</label><select id="flightcheck-project"><option value="">Choose one explicit local project</option>${projectOptions}</select><span class="footnote">Pick any maintained project to inspect its linked contracts, artifacts, and checkpoints. Demo projects remain labeled illustrative.</span></div></section>${planErrors.length ? `<div class="flight-error">Plan validation found ${planErrors.length} issue(s): ${planErrors.map(escapeHtml).join(' · ')}</div>` : ''}${checkRows}<section class="flight-gate panel"><div class="panel-head"><h2>Precondition before live integration</h2><span class="subtle">Separate from the twelve proposed slices</span></div>${gate}</section><section class="panel workboard-panel"><div class="panel-head"><div><h2>Recommended dependency order</h2><p>Proposed sequencing only; the source prompt does not establish implementation status.</p></div><span class="subtle">${order.length} slices · ${receiptBackedCount} receipt-backed</span></div><div class="slice-list">${sliceRows}</div></section><section class="panel source-panel"><div class="panel-head"><h2>Technical references informing the plan</h2><span class="subtle">Sources opened · not project test evidence</span></div><ul>${sources}</ul></section>`;
+    return `${pageHeading('OFFLINE ONLY · LOCAL RECORDS', 'Flight-check & workboard', 'A dependency-ordered map of the twelve proposed slices, plus a local structural review of one selected project. A slice leaves NOT_RUN only when a ledger receipt verifies; no ledger is connected here.', actions)}<div class="flight-boundary"><strong>Boundary:</strong> This browser does not call Hearthlands, open a room, dispatch an agent, execute WASM/WASI, or probe a runtime. Local greenlights and file hashes are not server approval, proof of authorship, or proof of execution.</div><section class="panel flight-picker"><div class="panel-head"><h2>Choose a project for local review</h2><span class="subtle">No automatic fallback</span></div><div class="flight-picker-body"><label for="flightcheck-project">Project record</label><select id="flightcheck-project"><option value="">Choose one explicit local project</option>${projectOptions}</select><span class="footnote">Pick any maintained project to inspect its linked contracts, artifacts, and checkpoints. Demo projects remain labeled illustrative.</span></div></section>${planErrors.length ? `<div class="flight-error">Plan validation found ${planErrors.length} issue(s): ${planErrors.map(escapeHtml).join(' · ')}</div>` : ''}${checkRows}${renderFlightHandoffPanel()}<section class="flight-gate panel"><div class="panel-head"><h2>Precondition before live integration</h2><span class="subtle">Separate from the twelve proposed slices</span></div>${gate}</section><section class="panel workboard-panel"><div class="panel-head"><div><h2>Recommended dependency order</h2><p>Proposed sequencing only; the source prompt does not establish implementation status.</p></div><span class="subtle">${order.length} slices · ${receiptBackedCount} receipt-backed</span></div><div class="slice-list">${sliceRows}</div></section><section class="panel source-panel"><div class="panel-head"><h2>Technical references informing the plan</h2><span class="subtle">Sources opened · not project test evidence</span></div><ul>${sources}</ul></section>`;
   }
 
   function renderWasmReceiptCheck(check) {
@@ -559,11 +560,86 @@
     render();
   }
 
-  function exportFlightCheck() {
-    if (!flightCheckResult || flightCheckResult.projectId !== flightCheckProjectId) { toast('Run a local record check before exporting.', true); return; }
-    const report = { format: 'hearthlands-kael-flightcheck-result', version: 1, generatedAt: now(), evidenceClass: 'OBSERVED_LOCAL', artifactBytesIncluded: false, planFormat: globalThis.KaelFlightPlan.format, planVersion: globalThis.KaelFlightPlan.version, result: flightCheckResult, disclaimer: 'This Flight-check JSON contains receipt metadata, not artifact bytes. A copied receipt is an unverified claim until matching bytes are available and checked; absent bytes remain IMPORTED_UNVERIFIED / NOT_RUN. Offline record-shape evaluation only. Live authorization, runtime execution, agent dispatch, independent review, and service state remain NOT_RUN.' };
-    downloadBlob(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }), `hearthlands-local-flightcheck-${safeFilename(flightCheckResult.projectTitle)}-${new Date().toISOString().slice(0, 10)}.json`);
-    toast('Downloaded the local findings ledger. It contains no live status or agent action.');
+  function renderFlightHandoffPanel() {
+    const artifact = flightCheckArtifactId ? byId('artifacts', flightCheckArtifactId) : null;
+    const canExport = !!flightCheckResult && flightCheckResult.projectId === flightCheckProjectId && !!artifact && artifact.projectId === flightCheckProjectId;
+    const state = handoffImportState;
+    let imported = '';
+    if (state?.error) imported = `<div class="handoff-status error"><strong>Import rejected</strong><p>${escapeHtml(state.error)}</p></div>`;
+    else if (state?.outcome) {
+      const outcome = state.outcome;
+      imported = `<div class="handoff-status"><strong>Imported report · ${escapeHtml(outcome.reportStatus)}</strong><dl><dt>Artifact bytes</dt><dd>${escapeHtml(outcome.byteIntegrity)}</dd><dt>Receipt recheck</dt><dd>${escapeHtml(outcome.receiptState)}</dd><dt>Evidence</dt><dd>${escapeHtml(outcome.evidenceClass)}</dd><dt>Report authenticity</dt><dd>NOT_RUN</dd></dl><p>${escapeHtml(outcome.detail)}</p>${state.fileName ? `<small>Imported file: ${escapeHtml(state.fileName)}</small>` : ''}</div>`;
+    }
+    const chooseBytes = state?.pkg && !state.pkg.artifactBytes && state.outcome?.byteIntegrity === 'NOT_RUN'
+      ? '<button class="button button-quiet" id="choose-handoff-bytes" type="button">Choose matching .wasm bytes</button>' : '';
+    return `<section class="panel handoff-panel"><div class="panel-head"><h2>Portable Flight-check handoff</h2><span class="subtle">Versioned · local JSON</span></div><p>Carry the selected project, linked contract snapshots, artifact metadata, and local Flight-check. Byte inclusion is opt-in; imported reports never authenticate authorship or the rest of their claims.</p><div class="handoff-actions"><label class="local-check"><input id="include-handoff-bytes" type="checkbox"><span>Include selected .wasm bytes (Base64, up to 3 MiB)</span></label><button class="button button-primary" id="export-flightcheck" type="button" ${canExport ? '' : 'disabled'}>Export versioned handoff</button></div><div class="handoff-actions"><button class="button button-outline" id="choose-handoff-import" type="button">Import handoff JSON</button>${chooseBytes}</div><input id="handoff-import-input" type="file" accept="application/json,.json" hidden><input id="handoff-bytes-input" type="file" accept=".wasm,application/wasm" hidden>${imported}<p class="footnote">Missing or unselected bytes stay IMPORTED_UNVERIFIED / NOT_RUN. Identity and room authorization, runtime execution, agent dispatch, independent review, live posture/events, and report authenticity remain NOT_RUN.</p></section>`;
+  }
+
+  async function recheckImportedHandoff(pkg, bytes) {
+    const verifier = globalThis.KaelWasmReceiptBridge?.verifyLocalWasmReceiptEnvelope;
+    return globalThis.KaelHandoffPackage.recheckHandoff(pkg, bytes, verifier);
+  }
+
+  async function importFlightHandoffFile(file) {
+    if (!file) return;
+    if (file.size > MAX_BUNDLE_BYTES) { toast(`Handoff is over the ${bytesLabel(MAX_BUNDLE_BYTES)} limit.`, true); return; }
+    try {
+      const pkg = JSON.parse(await file.text());
+      const errors = globalThis.KaelHandoffPackage.validateHandoff(pkg);
+      if (errors.length) throw new Error(errors[0]);
+      let outcome;
+      if (pkg.artifactBytes) {
+        const embedded = base64ToBlob(pkg.artifactBytes.data, 'application/wasm');
+        outcome = await recheckImportedHandoff(pkg, new Uint8Array(await embedded.arrayBuffer()));
+      } else outcome = await recheckImportedHandoff(pkg, null);
+      handoffImportState = { pkg, outcome, fileName: file.name };
+      render();
+      toast(pkg.artifactBytes ? 'Handoff imported; embedded bytes were rechecked locally.' : 'Handoff imported as unverified; choose matching bytes to recheck its receipt.');
+    } catch (error) {
+      handoffImportState = { error: String(error?.message || error), fileName: file.name };
+      render();
+      toast(`Handoff import rejected: ${String(error?.message || error)}`, true);
+    }
+  }
+
+  async function importHandoffBytes(file) {
+    if (!file) return;
+    const pkg = handoffImportState?.pkg;
+    if (!pkg) { toast('Import a valid handoff JSON first.', true); return; }
+    if (!/\.wasm$/i.test(file.name || '')) { toast('Choose matching bytes from a .wasm file.', true); return; }
+    if (file.size > MAX_FILE_BYTES) { toast(`WASM file exceeds the ${bytesLabel(MAX_FILE_BYTES)} recheck limit.`, true); return; }
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const outcome = await recheckImportedHandoff(pkg, bytes);
+      handoffImportState = { ...handoffImportState, outcome, matchingFileName: file.name };
+      render();
+      toast(outcome.byteIntegrity === 'MATCH' ? 'Matching bytes were checked locally; the report itself remains unverified.' : 'The supplied bytes did not match this handoff.');
+    } catch (error) { toast(`Byte recheck could not run: ${String(error?.message || error)}`, true); }
+  }
+
+  async function exportFlightCheck() {
+    const project = byId('projects', flightCheckProjectId);
+    const artifact = byId('artifacts', flightCheckArtifactId);
+    if (!flightCheckResult || flightCheckResult.projectId !== flightCheckProjectId || !project || !artifact || artifact.projectId !== project.id) { toast('Choose a project and linked .wasm artifact, then run the local check before exporting.', true); return; }
+    const includeBytes = $('#include-handoff-bytes')?.checked === true;
+    let artifactBytesBase64 = null;
+    if (includeBytes) {
+      const blob = artifact.blobId ? await getBlob(artifact.blobId) : null;
+      if (!blob) { toast('Byte export stopped: the selected artifact bytes are not present in this browser.', true); return; }
+      if (blob.size !== artifact.byteSize || !artifact.sha256) { toast('Byte export stopped: saved size or SHA-256 is missing or does not match the local file record.', true); return; }
+      const actual = await digest(blob);
+      if (!actual || actual !== artifact.sha256) { toast('Byte export stopped: the selected local bytes do not match the saved SHA-256.', true); return; }
+      artifactBytesBase64 = await bytesToBase64(blob);
+    }
+    try {
+      const pkg = globalThis.KaelHandoffPackage.createHandoff({
+        createdAt: now(), project, contracts: manifest.contracts.filter((row) => row.projectId === project.id), artifact, result: flightCheckResult, artifactBytesBase64
+      });
+      const content = JSON.stringify(pkg, null, 2);
+      if (new Blob([content]).size > MAX_BUNDLE_BYTES) { toast('Handoff exceeds the 16 MiB package limit.', true); return; }
+      downloadBlob(new Blob([content], { type: 'application/json' }), `hearthlands-flightcheck-handoff-${safeFilename(project.title)}-${new Date().toISOString().slice(0, 10)}.json`);
+      toast(includeBytes ? 'Downloaded a handoff with opted-in artifact bytes. The report remains unsigned.' : 'Downloaded a metadata-only handoff; artifact bytes were not included.');
+    } catch (error) { toast(`Handoff export stopped: ${String(error?.message || error)}`, true); }
   }
 
   function draftContractFromSlice(sliceId) {
@@ -781,20 +857,24 @@
     });
   }
   async function exportBundle(includeFiles) {
-    addEvent('exported', 'workbench', null, `Exported ${includeFiles ? 'index and selected local files' : 'index only'} from this browser.`);
-    const saved = await saveManifest();
     const bundle = clone(manifest); bundle.exportedAt = now(); bundle.evidenceClass = 'LOCAL_WORKBENCH_EXPORT'; bundle.attachments = [];
     let total = 0;
     if (includeFiles) {
       for (const artifact of bundle.artifacts) {
         if (!artifact.blobId) continue;
         const blob = await getBlob(artifact.blobId);
-        if (!blob) continue;
+        if (!blob) { toast(`Full export stopped: local bytes referenced by ${artifact.fileName || artifact.id} are missing. Use index-only export if you need a metadata package.`, true); return; }
+        if (blob.size !== artifact.byteSize) { toast(`Full export stopped: local bytes for ${artifact.fileName || artifact.id} do not match the indexed byte size.`, true); return; }
+        const actualSha256 = await digest(blob);
+        if (artifact.sha256 && actualSha256 && artifact.sha256 !== actualSha256) { toast(`Full export stopped: local bytes for ${artifact.fileName || artifact.id} do not match the indexed SHA-256.`, true); return; }
         total += blob.size;
         if (total > MAX_BUNDLE_BYTES) { toast(`Local file bytes exceed the ${bytesLabel(MAX_BUNDLE_BYTES)} bundle limit. Use index-only export.`, true); return; }
-        bundle.attachments.push({ blobId: artifact.blobId, fileName: safeFilename(artifact.fileName || 'artifact'), mediaType: artifact.mediaType || 'application/octet-stream', byteSize: blob.size, sha256: artifact.sha256 || await digest(blob), base64: await bytesToBase64(blob) });
+        bundle.attachments.push({ blobId: artifact.blobId, fileName: safeFilename(artifact.fileName || 'artifact'), mediaType: artifact.mediaType || 'application/octet-stream', byteSize: blob.size, sha256: artifact.sha256 || actualSha256, base64: await bytesToBase64(blob) });
       }
     }
+    addEvent('exported', 'workbench', null, `Exported ${includeFiles ? 'index and selected local files' : 'index only'} from this browser.`);
+    const saved = await saveManifest();
+    bundle.events = clone(manifest.events);
     const content = JSON.stringify(bundle, null, 2);
     if (new Blob([content]).size > MAX_BUNDLE_BYTES) { toast('The JSON export exceeds the bundle limit. Export the index without file bytes.', true); return; }
     downloadBlob(new Blob([content], { type: 'application/json' }), `hearthlands-kael-workbench-${new Date().toISOString().slice(0, 10)}.json`);
@@ -874,7 +954,9 @@
     if (action === 'new-checkpoint') { openCheckpointForm(); return; }
     if (action === 'cancel-dialog') { closeDialog(); return; }
     if (event.target.closest('#run-flightcheck')) { await runLocalFlightCheck(); return; }
-    if (event.target.closest('#export-flightcheck')) { exportFlightCheck(); return; }
+    if (event.target.closest('#export-flightcheck')) { await exportFlightCheck(); return; }
+    if (event.target.closest('#choose-handoff-import')) { $('#handoff-import-input')?.click(); return; }
+    if (event.target.closest('#choose-handoff-bytes')) { $('#handoff-bytes-input')?.click(); return; }
     const sliceDraft = event.target.closest('[data-draft-slice]'); if (sliceDraft) { draftContractFromSlice(sliceDraft.dataset.draftSlice); return; }
     const detail = event.target.closest('[data-contract-detail]'); if (detail) { openContractDetail(detail.dataset.contractDetail); return; }
     const greenlight = event.target.closest('[data-greenlight]'); if (greenlight) { greenlightContract(greenlight.dataset.greenlight); return; }
@@ -895,6 +977,8 @@
     if (event.target.id === 'artifact-file-input') { handleFileSelection(event.target.files?.[0]); event.target.value = ''; }
     if (event.target.id === 'wasm-file-input') { await inspectWasmSelection(event.target.files?.[0]); event.target.value = ''; }
     if (event.target.id === 'import-input') await importBundleFile(event.target.files?.[0]);
+    if (event.target.id === 'handoff-import-input') { await importFlightHandoffFile(event.target.files?.[0]); event.target.value = ''; }
+    if (event.target.id === 'handoff-bytes-input') { await importHandoffBytes(event.target.files?.[0]); event.target.value = ''; }
     if (event.target.id === 'flightcheck-project') { flightCheckProjectId = event.target.value; flightCheckArtifactId = ''; flightCheckResult = null; render(); }
     if (event.target.id === 'flightcheck-artifact') { flightCheckArtifactId = event.target.value; flightCheckResult = null; render(); }
   });
