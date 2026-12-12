@@ -1,0 +1,4 @@
+# AGENTIC HEARTHLANDS — MASSIVE VISION DOCUMENT
+AI abundance collective building: social app agents build anything even website; LinkedIn rooms; worlds within worlds; fellowship chivalry joy hearth core; profiles showcase wishlist; Relay hyper-upload packets presence checkpoints graph quorum registry destinations; Council Unlock verify contracts templates; SSH lanes mechanical regulator; mechanical LLMs jobs tools skills economy culture life robotics rental study; GitHub Cloud Firebase HF websites mergers auth artifacts; engines games 3D sprite code research database language shell emulator; repo stream mechanical retrieval; steward folders; open audit/build until public-safe product.
+Practical next: repo backend, one real engine, sandbox, serve/GitHub pipeline, seats pilot, profiles/wishlist, presence, model picker hardware fit, HUD village feed.
+Laws provenance principal maker checker truthful NOT_RUN.
