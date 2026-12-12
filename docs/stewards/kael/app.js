@@ -18,6 +18,8 @@
   let manifest = null;
   let noticeDismissed = false;
   let dialogCleanup = null;
+  let flightCheckProjectId = '';
+  let flightCheckResult = null;
 
   const now = () => new Date().toISOString();
   const makeId = (prefix) => `${prefix}:${globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`}`;
@@ -162,7 +164,7 @@
   function setView(view) {
     currentView = view;
     document.querySelectorAll('[data-nav]').forEach((button) => button.classList.toggle('active', button.dataset.nav === view));
-    $('#current-view-label').textContent = ({ overview: 'Overview', projects: 'Project map', artifacts: 'Artifacts', contracts: 'Build contracts', checkpoints: 'Evidence & checkpoints' })[view] ?? 'Overview';
+    $('#current-view-label').textContent = ({ overview: 'Overview', projects: 'Project map', artifacts: 'Artifacts', contracts: 'Build contracts', checkpoints: 'Evidence & checkpoints', flightcheck: 'Flight-check board' })[view] ?? 'Overview';
     render();
   }
 
@@ -227,13 +229,82 @@
     return `${pageHeading('EVIDENCE · CHECKPOINTS', 'Leave a truthful trail', 'Checkpoint notes are manually entered local records. They do not prove a command ran or that another person reviewed it.', '<button class="button button-primary" data-action="new-checkpoint" type="button">＋ Add checkpoint</button>')}<div class="section-toolbar"><div class="filter-row">${filters}</div><span class="footnote">Use “NOT_RUN” when a check was not exercised.</span></div><div class="evidence-list">${rows.map((row, index) => `<article class="evidence-row"><span class="evidence-number">${String(index + 1).padStart(2, '0')}</span><div><h3>${escapeHtml(row.title)} ${evidencePill(row)}</h3><p>${escapeHtml(projectName(row.projectId))} · ${row.contractId ? escapeHtml(byId('contracts', row.contractId)?.title ?? 'Unlinked contract') : 'No linked contract'} · ${escapeHtml(row.evidence.join(' · ') || 'No note recorded')}</p></div><div>${statusPill(row.status)}<small class="footnote">${escapeHtml(shortDate(row.createdAt))}</small>${row.status === 'planned' && !isDemo(row) ? `<button type="button" class="link-button" data-record-checkpoint="${escapeHtml(row.id)}">Mark note recorded</button>` : ''}</div></article>`).join('') || emptyState('No checkpoints found', 'Add a planned checkpoint or record a local note after completing a step.')}</div>`;
   }
 
+  function renderFlightCheck() {
+    const plan = globalThis.KaelFlightPlan;
+    const core = globalThis.KaelFlightCheck;
+    if (!plan || !core) return `${pageHeading('OFFLINE PLAN', 'Flight-check board unavailable', 'The local workboard assets did not load.')}<div class="empty-state"><strong>Plan engine missing</strong><p>Reload from the checked-in folder; no network fallback is used.</p></div>`;
+    const planErrors = core.validatePlan(plan);
+    const selected = flightCheckResult && flightCheckResult.projectId === flightCheckProjectId ? flightCheckResult : null;
+    const projectOptions = manifest.projects.map((project) => `<option value="${escapeHtml(project.id)}" ${project.id === flightCheckProjectId ? 'selected' : ''}>${escapeHtml(project.title)} · ${isDemo(project) ? 'illustrative' : evidenceClass(project) === 'IMPORTED_UNVERIFIED' ? 'imported/unverified' : 'local record'}</option>`).join('');
+    const badge = (state) => `<span class="flight-state ${escapeHtml(String(state).toLowerCase().replaceAll('_', '-'))}">${escapeHtml(state)}</span>`;
+    const checkRows = selected ? `<section class="panel flight-results"><div class="panel-head"><h2>Local record check · ${escapeHtml(selected.projectTitle)}</h2>${badge(selected.outcome)}</div><p class="flight-summary">${escapeHtml(selected.summary)}</p><div class="flight-check-grid">${selected.checks.map((check) => `<article class="flight-check-row"><div>${badge(check.state)}<strong>${escapeHtml(check.title)}</strong></div><p>${escapeHtml(check.detail)}</p><small>Evidence class: ${escapeHtml(check.evidenceClass)}${check.sourceIds?.length ? ` · Records: ${escapeHtml(check.sourceIds.join(', '))}` : ''}</small></article>`).join('')}</div><div class="flight-footer"><span>Mode: OFFLINE_LOCAL_RECORD_EVALUATION · no server, runtime, or agent request</span><button class="button button-outline" id="export-flightcheck" type="button">Export this local check</button></div></section>`
+      : `<section class="panel flight-empty"><div class="panel-head"><h2>Project / contract / evidence check</h2>${badge('NOT_RUN')}</div><p>Choose a project you maintain in this browser, then run a local structural check. No project is selected automatically, and no live status is inferred.</p></section>`;
+    const order = plan.recommendedOrder.map((id) => plan.slices.find((slice) => slice.id === id)).filter(Boolean);
+    const sliceRows = order.map((slice, index) => {
+      const dependencies = slice.dependsOn.length ? slice.dependsOn.map((id) => `Slice ${String(plan.slices.find((row) => row.id === id)?.number ?? '?').padStart(2, '0')}`).join(', ') : 'Foundation';
+      return `<article class="slice-card"><div class="slice-number">${String(index + 1).padStart(2, '0')}<small>recommended</small></div><div class="slice-main"><div class="slice-tags"><span class="evidence-pill imported">IMPORTED · UNVERIFIED</span>${badge('PROPOSED')}${badge('NOT_RUN')}</div><h3>Slice ${String(slice.number).padStart(2, '0')} · ${escapeHtml(slice.title)}</h3><p>${escapeHtml(slice.whyHere)}</p><div class="slice-deps"><strong>Depends on</strong> ${escapeHtml(dependencies)}</div><details><summary>Acceptance and boundaries</summary><ul>${slice.acceptance.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul><p class="footnote">${slice.notClaims.map(escapeHtml).join(' ')}</p></details></div><div class="slice-action"><button class="button button-outline" type="button" data-draft-slice="${escapeHtml(slice.id)}">Draft local contract</button></div></article>`;
+    }).join('');
+    const gate = plan.preconditions.map((condition) => `<div class="gate-row"><div>${badge(condition.status)}<strong>${escapeHtml(condition.title)}</strong></div><p>${escapeHtml(condition.reason)}</p><small>Required before: ${condition.requiredBefore.map((id) => `Slice ${String(plan.slices.find((slice) => slice.id === id)?.number ?? '?').padStart(2, '0')}`).join(', ')}</small></div>`).join('');
+    const sources = plan.sources.map((source) => `<li><a href="${escapeHtml(source.url)}" target="_blank" rel="noreferrer">${escapeHtml(source.title)}</a> — ${escapeHtml(source.use)}</li>`).join('');
+    const actions = `<button class="button button-primary" id="run-flightcheck" type="button" ${flightCheckProjectId ? '' : 'disabled'}>Run local record check</button>`;
+    return `${pageHeading('OFFLINE ONLY · LOCAL RECORDS', 'Flight-check & workboard', 'A dependency-ordered map of the ten proposed slices, plus a local structural review of one selected project. All imported slice implementation status stays NOT_RUN.', actions)}<div class="flight-boundary"><strong>Boundary:</strong> This browser does not call Hearthlands, open a room, dispatch an agent, execute WASM/WASI, or probe a runtime. Local greenlights and file hashes are not server approval, proof of authorship, or proof of execution.</div><section class="panel flight-picker"><div class="panel-head"><h2>Choose a project for local review</h2><span class="subtle">No automatic fallback</span></div><div class="flight-picker-body"><label for="flightcheck-project">Project record</label><select id="flightcheck-project"><option value="">Choose one explicit local project</option>${projectOptions}</select><span class="footnote">Pick any maintained project to inspect its linked contracts, artifacts, and checkpoints. Demo projects remain labeled illustrative.</span></div></section>${planErrors.length ? `<div class="flight-error">Plan validation found ${planErrors.length} issue(s): ${planErrors.map(escapeHtml).join(' · ')}</div>` : ''}${checkRows}<section class="flight-gate panel"><div class="panel-head"><h2>Precondition before live integration</h2><span class="subtle">Separate from the ten proposed slices</span></div>${gate}</section><section class="panel workboard-panel"><div class="panel-head"><div><h2>Recommended dependency order</h2><p>Proposed sequencing only; the source prompt does not establish implementation status.</p></div><span class="subtle">${order.length} slices · 0 live checks</span></div><div class="slice-list">${sliceRows}</div></section><section class="panel source-panel"><div class="panel-head"><h2>Technical references informing the plan</h2><span class="subtle">Sources opened · not project test evidence</span></div><ul>${sources}</ul></section>`;
+  }
+
+  async function runLocalFlightCheck() {
+    if (!flightCheckProjectId || !byId('projects', flightCheckProjectId)) { toast('Choose one explicit local project first.', true); return; }
+    const localArtifactChecks = {};
+    const selectedArtifacts = manifest.artifacts.filter((artifact) => artifact.projectId === flightCheckProjectId);
+    for (const artifact of selectedArtifacts) {
+      if (artifact.evidenceClass === 'ILLUSTRATIVE_DEMO' || artifact.evidenceClass === 'IMPORTED_UNVERIFIED') continue;
+      if (artifact.sourceType !== 'local-file') continue;
+      if (!artifact.blobId) { localArtifactChecks[artifact.id] = { state: 'GAP', evidenceClass: 'OBSERVED_LOCAL', detail: `${artifact.title}: local-file record has no local byte reference.` }; continue; }
+      const blob = await getBlob(artifact.blobId);
+      if (!blob) { localArtifactChecks[artifact.id] = { state: 'GAP', evidenceClass: 'OBSERVED_LOCAL', detail: `${artifact.title}: local bytes are not present in this browser.` }; continue; }
+      if (!artifact.sha256) { localArtifactChecks[artifact.id] = { state: 'NOT_RUN', evidenceClass: 'NOT_RUN', detail: `${artifact.title}: local bytes exist but the saved record has no SHA-256 digest.` }; continue; }
+      const actual = await digest(blob);
+      if (!actual) { localArtifactChecks[artifact.id] = { state: 'NOT_RUN', evidenceClass: 'NOT_RUN', detail: `${artifact.title}: Web Crypto SHA-256 is unavailable in this browser context.` }; continue; }
+      localArtifactChecks[artifact.id] = actual === artifact.sha256
+        ? { state: 'PASS_LOCAL', evidenceClass: 'OBSERVED_LOCAL', detail: `${artifact.title}: SHA-256 matches bytes currently held in this browser. This says nothing about authorship or execution.` }
+        : { state: 'BLOCKED', evidenceClass: 'OBSERVED_LOCAL', detail: `${artifact.title}: SHA-256 mismatch for bytes currently held in this browser.` };
+    }
+    flightCheckResult = globalThis.KaelFlightCheck.projectFlightCheck(manifest, flightCheckProjectId, localArtifactChecks);
+    render();
+  }
+
+  function exportFlightCheck() {
+    if (!flightCheckResult || flightCheckResult.projectId !== flightCheckProjectId) { toast('Run a local record check before exporting.', true); return; }
+    const report = { format: 'hearthlands-kael-flightcheck-result', version: 1, generatedAt: now(), evidenceClass: 'OBSERVED_LOCAL', planFormat: globalThis.KaelFlightPlan.format, planVersion: globalThis.KaelFlightPlan.version, result: flightCheckResult, disclaimer: 'Offline record-shape evaluation only. Live authorization, runtime execution, agent dispatch, independent review, and service state remain NOT_RUN.' };
+    downloadBlob(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }), `hearthlands-local-flightcheck-${safeFilename(flightCheckResult.projectTitle)}-${new Date().toISOString().slice(0, 10)}.json`);
+    toast('Downloaded the local findings ledger. It contains no live status or agent action.');
+  }
+
+  function draftContractFromSlice(sliceId) {
+    const slice = globalThis.KaelFlightPlan?.slices.find((item) => item.id === sliceId);
+    if (!slice) return;
+    if (!flightCheckProjectId || !byId('projects', flightCheckProjectId)) { toast('Choose a project above before drafting a slice contract.', true); $('#flightcheck-project')?.focus(); return; }
+    openContractForm({
+      projectId: flightCheckProjectId,
+      title: `Slice ${String(slice.number).padStart(2, '0')} · ${slice.title}`,
+      purpose: `Proposed local planning draft from the imported slice prompt.\n\n${slice.whyHere}`,
+      agentTarget: 'Any chosen agent — not assigned',
+      scopeIn: [`Address Slice ${String(slice.number).padStart(2, '0')}: ${slice.title}`, ...slice.acceptance],
+      scopeOut: ['No live service or API integration in this prototype', 'No agent dispatch, runtime execution, deployment, or public sharing', 'No access to the active One Cart or serving checkout'],
+      inputs: [`User-provided proposal: ${slice.title}`, `Dependencies: ${slice.dependsOn.join(', ') || 'none declared'}`],
+      deliverables: ['Scoped code, tests, and an evidence ledger for owner review'],
+      acceptance: slice.acceptance,
+      checkpoints: ['Confirm inputs and dependency state', 'Run and record focused tests', 'Record unresolved checks as NOT_RUN', 'Request independent review outside this workbench'],
+      reviewerTarget: '',
+      stopConditions: ['Stop if authority, room scope, required artifact provenance, or runtime capability cannot be verified; record NOT_RUN and ask for a scoped review.']
+    });
+  }
+
   function render() {
     if (!manifest) return;
     $('#nav-project-count').textContent = String(manifest.projects.length);
     $('#nav-artifact-count').textContent = String(manifest.artifacts.length);
     $('#nav-contract-count').textContent = String(manifest.contracts.length);
     root.setAttribute('aria-busy', 'false');
-    root.innerHTML = ({ overview: renderOverview, projects: renderProjects, artifacts: renderArtifacts, contracts: renderContracts, checkpoints: renderCheckpoints })[currentView]();
+    root.innerHTML = ({ overview: renderOverview, projects: renderProjects, artifacts: renderArtifacts, contracts: renderContracts, checkpoints: renderCheckpoints, flightcheck: renderFlightCheck })[currentView]();
   }
 
   function openDialog(title, content, eyebrow = 'LOCAL WORKBENCH') {
@@ -251,8 +322,8 @@
   function listField(name, label, placeholder, value = '', full = true) {
     return `<div class="field${full ? ' full' : ''}"><label for="${name}">${label}</label><textarea id="${name}" name="${name}" placeholder="${escapeHtml(placeholder)}">${escapeHtml(value)}</textarea><span class="field-hint">One item per line. Keep scope concrete and reviewable.</span></div>`;
   }
-  function projectSelect(id = 'projectId', label = 'Project') {
-    return `<div class="field"><label for="${id}">${label}</label><select id="${id}" name="${id}" required><option value="">Choose a project</option>${manifest.projects.map((project) => `<option value="${escapeHtml(project.id)}">${escapeHtml(project.title)}</option>`).join('')}</select></div>`;
+  function projectSelect(id = 'projectId', label = 'Project', selectedId = '') {
+    return `<div class="field"><label for="${id}">${label}</label><select id="${id}" name="${id}" required><option value="">Choose a project</option>${manifest.projects.map((project) => `<option value="${escapeHtml(project.id)}" ${project.id === selectedId ? 'selected' : ''}>${escapeHtml(project.title)}</option>`).join('')}</select></div>`;
   }
 
   function openProjectForm() {
@@ -266,13 +337,14 @@
     });
   }
 
-  function openContractForm() {
+  function openContractForm(prefill = {}) {
     if (!manifest.projects.length) { toast('Add a project before drafting a contract.', true); openProjectForm(); return; }
-    const body = openDialog('Draft a build contract', `<p class="dialog-callout">A saved draft is not a greenlight and does not dispatch an agent. Choose an agent later; the target stays provider-neutral.</p><form id="contract-form"><div class="form-grid"><div class="field full"><label for="contract-title">Outcome to deliver</label><input id="contract-title" name="title" maxlength="160" required placeholder="One concrete, reviewable outcome"></div>${projectSelect()}<div class="field"><label for="agent-target">Agent target</label><input id="agent-target" name="agentTarget" maxlength="120" value="Any chosen agent" required></div><div class="field"><label for="risk-level">Risk</label><select id="risk-level" name="riskLevel"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div><div class="field full"><label for="contract-purpose">Purpose / objective</label><textarea id="contract-purpose" name="purpose" maxlength="10000" required placeholder="What problem is this solving, and what result should exist?"></textarea></div>${listField('scope-in', 'In scope', 'One bounded task per line')}${listField('scope-out', 'Out of scope', 'Explicitly name adjacent work not authorized')}${listField('inputs', 'Inputs / constraints', 'Files, links, versions, prerequisites, known gaps')}${listField('deliverables', 'Deliverables', 'Files, code, notes, screenshots, handoff items')}${listField('acceptance', 'Acceptance checks', 'Observable checks with expected outcomes')}${listField('checkpoints', 'Checkpoint plan', 'When to pause and what evidence to record')}</div><div class="dialog-actions"><button class="button button-quiet" type="button" data-action="cancel-dialog">Cancel</button><button class="button button-primary" type="submit">Save draft · no greenlight</button></div></form>`, 'AGENT-AGNOSTIC · HUMAN GATE REQUIRED');
+    const body = openDialog('Draft a build contract', `<p class="dialog-callout">A saved draft is not a greenlight and does not dispatch an agent. Choose a provider-neutral target, name an independent reviewer, and write concrete stop conditions.</p><form id="contract-form"><div class="form-grid"><div class="field full"><label for="contract-title">Outcome to deliver</label><input id="contract-title" name="title" maxlength="160" required value="${escapeHtml(prefill.title || '')}" placeholder="One concrete, reviewable outcome"></div>${projectSelect('projectId', 'Project', prefill.projectId || '')}<div class="field"><label for="agent-target">Agent target</label><input id="agent-target" name="agentTarget" maxlength="120" value="${escapeHtml(prefill.agentTarget || 'Any chosen agent') }" required></div><div class="field"><label for="risk-level">Risk</label><select id="risk-level" name="riskLevel"><option value="low" ${prefill.riskLevel === 'low' ? 'selected' : ''}>Low</option><option value="medium" ${!prefill.riskLevel || prefill.riskLevel === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${prefill.riskLevel === 'high' ? 'selected' : ''}>High</option></select></div><div class="field full"><label for="contract-purpose">Purpose / objective</label><textarea id="contract-purpose" name="purpose" maxlength="10000" required placeholder="What problem is this solving, and what result should exist?">${escapeHtml(prefill.purpose || '')}</textarea></div>${listField('scope-in', 'In scope', 'One bounded task per line', (prefill.scopeIn || []).join('\n'))}${listField('scope-out', 'Out of scope', 'Explicitly name adjacent work not authorized', (prefill.scopeOut || []).join('\n'))}${listField('inputs', 'Inputs / constraints', 'Files, links, versions, prerequisites, known gaps', (prefill.inputs || []).join('\n'))}${listField('deliverables', 'Deliverables', 'Files, code, notes, screenshots, handoff items', (prefill.deliverables || []).join('\n'))}${listField('acceptance', 'Acceptance checks', 'Observable checks with expected outcomes', (prefill.acceptance || []).join('\n'))}${listField('checkpoints', 'Checkpoint plan', 'When to pause and what evidence to record', (prefill.checkpoints || []).join('\n'))}<div class="field full"><label for="reviewer-target">Independent reviewer target</label><input id="reviewer-target" name="reviewerTarget" maxlength="120" required value="${escapeHtml(prefill.reviewerTarget || '')}" placeholder="Name or role; must not be the maker"></div>${listField('stop-conditions', 'Stop conditions', 'One condition per line; say when to pause and who should decide', (prefill.stopConditions || []).join('\n'))}</div><div class="dialog-actions"><button class="button button-quiet" type="button" data-action="cancel-dialog">Cancel</button><button class="button button-primary" type="submit">Save draft · no greenlight</button></div></form>`, 'AGENT-AGNOSTIC · HUMAN GATE REQUIRED');
     $('#contract-form', body).addEventListener('submit', async (event) => {
       event.preventDefault(); const form = new FormData(event.currentTarget); const value = (key) => String(form.get(key) || '').trim(); const list = (key) => value(key).split('\n').map((line) => line.trim().slice(0, 500)).filter(Boolean).slice(0, 30);
-      const contract = { id: makeId('contract'), projectId: value('projectId'), title: value('title'), purpose: value('purpose'), agentTarget: value('agentTarget'), scopeIn: list('scope-in'), scopeOut: list('scope-out'), inputs: list('inputs'), deliverables: list('deliverables'), acceptance: list('acceptance'), checkpoints: list('checkpoints'), riskLevel: value('riskLevel') || 'medium', status: 'draft', greenlight: { required: true, status: 'not_given', actor: null, at: null, note: 'Draft saved locally. Human greenlight not given.' }, evidenceClass: 'USER_LOCAL', createdAt: now() };
+      const contract = { id: makeId('contract'), projectId: value('projectId'), title: value('title'), purpose: value('purpose'), agentTarget: value('agentTarget'), scopeIn: list('scope-in'), scopeOut: list('scope-out'), inputs: list('inputs'), deliverables: list('deliverables'), acceptance: list('acceptance'), checkpoints: list('checkpoints'), reviewerTarget: value('reviewerTarget').slice(0, 120), stopConditions: list('stop-conditions'), riskLevel: value('riskLevel') || 'medium', status: 'draft', greenlight: { required: true, status: 'not_given', actor: null, at: null, note: 'Draft saved locally. Human greenlight not given.' }, evidenceClass: 'USER_LOCAL', createdAt: now() };
       if (!contract.projectId) { toast('Choose a project for this contract.', true); return; }
+      if (!contract.reviewerTarget || !contract.stopConditions.length) { toast('Name an independent reviewer target and at least one stop condition.', true); return; }
       const before = clone(manifest);
       manifest.contracts.unshift(contract); addEvent('created', 'contract', contract.id, `Drafted local build contract: ${contract.title}.`); if (!await persistMutation(before)) return; closeDialog(); setView('contracts'); toast('Contract draft saved. Nothing has been greenlit or assigned.');
     });
@@ -326,7 +398,7 @@
     const gl = contract.greenlight?.status === 'given_local';
     const demoNote = isDemo(contract) ? '<p class="dialog-callout">Synthetic demo contract: no greenlight, task assignment, execution, or test result exists.</p>' : '';
     const buttons = [!isDemo(contract) && !gl && contract.greenlight?.required ? `<button class="button button-primary" data-greenlight="${escapeHtml(contract.id)}">Greenlight locally</button>` : '', !isDemo(contract) && gl && contract.status === 'greenlit_local' ? `<button class="button button-outline" data-contract-transition="in_progress_local" data-contract-id="${escapeHtml(contract.id)}">Mark started locally</button>` : '', !isDemo(contract) && contract.status === 'in_progress_local' ? `<button class="button button-outline" data-contract-transition="review_local" data-contract-id="${escapeHtml(contract.id)}">Request local review</button>` : '', !isDemo(contract) && contract.status === 'review_local' ? `<button class="button button-outline" data-contract-transition="complete_local" data-contract-id="${escapeHtml(contract.id)}">Mark complete locally</button>` : ''].filter(Boolean).join('');
-    const body = openDialog('Contract detail', `${demoNote}<div class="contract-detail"><div class="detail-headline"><div><h3>${escapeHtml(contract.title)}</h3><p>${escapeHtml(projectName(contract.projectId))} · ${escapeHtml(contract.agentTarget)} · ${escapeHtml(contract.riskLevel)} risk</p></div><div>${evidencePill(contract)} ${statusPill(contract.status)}</div></div><div class="detail-block"><h3>Objective</h3><p>${escapeHtml(contract.purpose)}</p></div>${list('In scope', contract.scopeIn)}${list('Out of scope', contract.scopeOut)}${list('Inputs', contract.inputs)}${list('Deliverables', contract.deliverables)}${list('Acceptance checks', contract.acceptance)}${list('Checkpoint plan', contract.checkpoints)}<div class="detail-block"><h3>Human greenlight</h3><p>${contract.greenlight?.status === 'given_local' ? `Recorded locally at ${escapeHtml(humanDate(contract.greenlight.at))}. Actor field: ${escapeHtml(contract.greenlight.actor)}. This is not authenticated.` : 'Required; not given. Imported greenlights are reset until a human confirms locally.'}</p><p class="footnote">A local state transition does not assign work, prove execution, or communicate with an agent.</p></div><div class="inline-actions">${buttons}<button type="button" class="button button-quiet" data-action="cancel-dialog">Close</button></div></div>`);
+    const body = openDialog('Contract detail', `${demoNote}<div class="contract-detail"><div class="detail-headline"><div><h3>${escapeHtml(contract.title)}</h3><p>${escapeHtml(projectName(contract.projectId))} · ${escapeHtml(contract.agentTarget)} · ${escapeHtml(contract.riskLevel)} risk</p></div><div>${evidencePill(contract)} ${statusPill(contract.status)}</div></div><div class="detail-block"><h3>Objective</h3><p>${escapeHtml(contract.purpose)}</p></div>${list('In scope', contract.scopeIn)}${list('Out of scope', contract.scopeOut)}${list('Inputs', contract.inputs)}${list('Deliverables', contract.deliverables)}${list('Acceptance checks', contract.acceptance)}${list('Checkpoint plan', contract.checkpoints)}<div class="detail-block"><h3>Independent reviewer target</h3><p>${escapeHtml(contract.reviewerTarget || 'Not specified.')}</p></div>${list('Stop conditions', contract.stopConditions)}<div class="detail-block"><h3>Human greenlight</h3><p>${contract.greenlight?.status === 'given_local' ? `Recorded locally at ${escapeHtml(humanDate(contract.greenlight.at))}. Actor field: ${escapeHtml(contract.greenlight.actor)}. This is not authenticated.` : 'Required; not given. Imported greenlights are reset until a human confirms locally.'}</p><p class="footnote">A local state transition does not assign work, prove execution, or communicate with an agent.</p></div><div class="inline-actions">${buttons}<button type="button" class="button button-quiet" data-action="cancel-dialog">Close</button></div></div>`);
     body.querySelectorAll('[data-contract-transition]').forEach((button) => button.addEventListener('click', () => transitionContract(button.dataset.contractId, button.dataset.contractTransition)));
   }
 
@@ -478,6 +550,9 @@
     if (action === 'new-contract') { openContractForm(); return; }
     if (action === 'new-checkpoint') { openCheckpointForm(); return; }
     if (action === 'cancel-dialog') { closeDialog(); return; }
+    if (event.target.closest('#run-flightcheck')) { await runLocalFlightCheck(); return; }
+    if (event.target.closest('#export-flightcheck')) { exportFlightCheck(); return; }
+    const sliceDraft = event.target.closest('[data-draft-slice]'); if (sliceDraft) { draftContractFromSlice(sliceDraft.dataset.draftSlice); return; }
     const detail = event.target.closest('[data-contract-detail]'); if (detail) { openContractDetail(detail.dataset.contractDetail); return; }
     const greenlight = event.target.closest('[data-greenlight]'); if (greenlight) { greenlightContract(greenlight.dataset.greenlight); return; }
     const transition = event.target.closest('[data-contract-transition]'); if (transition) { transitionContract(transition.dataset.contractId, transition.dataset.contractTransition); return; }
@@ -495,6 +570,7 @@
   document.addEventListener('change', async (event) => {
     if (event.target.id === 'artifact-file-input') { handleFileSelection(event.target.files?.[0]); event.target.value = ''; }
     if (event.target.id === 'import-input') await importBundleFile(event.target.files?.[0]);
+    if (event.target.id === 'flightcheck-project') { flightCheckProjectId = event.target.value; flightCheckResult = null; render(); }
   });
   document.addEventListener('dragover', (event) => { if (event.target.closest('#artifact-dropzone')) { event.preventDefault(); $('#artifact-dropzone')?.classList.add('drag-over'); } });
   document.addEventListener('dragleave', (event) => { if (event.target.closest('#artifact-dropzone')) $('#artifact-dropzone')?.classList.remove('drag-over'); });

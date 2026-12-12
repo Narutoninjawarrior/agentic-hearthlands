@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Narutoninjawarrior/agentic-hearthlands/blob/main/docs/stewards/kael/workboard-plan.schema.json",
+  "title": "Kael Offline Flight-check Workboard Plan",
+  "description": "Offline planning data only. It does not report live Hearthlands status, authorize work, or dispatch agents.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "title", "source", "preconditions", "recommendedOrder", "slices", "sources", "evidenceVocabulary"],
+  "properties": {
+    "format": { "const": "hearthlands-kael-flightcheck-plan" },
+    "version": { "const": 1 },
+    "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "source": { "$ref": "#/$defs/source" },
+    "preconditions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/precondition" } },
+    "recommendedOrder": { "type": "array", "minItems": 10, "maxItems": 10, "items": { "$ref": "#/$defs/id" } },
+    "slices": { "type": "array", "minItems": 10, "maxItems": 10, "items": { "$ref": "#/$defs/slice" } },
+    "sources": { "type": "array", "items": { "$ref": "#/$defs/reference" } },
+    "evidenceVocabulary": { "type": "array", "minItems": 6, "items": { "$ref": "#/$defs/evidenceDefinition" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+    "shortText": { "type": "string", "minLength": 1, "maxLength": 400 },
+    "text": { "type": "string", "minLength": 1, "maxLength": 1600 },
+    "evidenceClass": { "enum": ["OBSERVED_LOCAL", "OBSERVED_SOURCE", "PROPOSED", "IMPORTED_UNVERIFIED", "ILLUSTRATIVE_DEMO", "DIRECT_TEST", "NOT_RUN"] },
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "locator", "evidenceClass", "implementationStatus"],
+      "properties": {
+        "kind": { "const": "USER_PROVIDED_PROMPT" },
+        "locator": { "$ref": "#/$defs/shortText" },
+        "evidenceClass": { "const": "IMPORTED_UNVERIFIED" },
+        "implementationStatus": { "const": "NOT_RUN" }
+      }
+    },
+    "precondition": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "status", "evidenceClass", "reason", "requiredBefore"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/shortText" },
+        "status": { "const": "NOT_RUN" },
+        "evidenceClass": { "const": "NOT_RUN" },
+        "reason": { "$ref": "#/$defs/text" },
+        "requiredBefore": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
+      }
+    },
+    "slice": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "number", "title", "tier", "proposalStatus", "implementationStatus", "evidenceClass", "dependsOn", "whyHere", "acceptance", "notClaims", "sourceRefs"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "number": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "title": { "$ref": "#/$defs/shortText" },
+        "tier": { "$ref": "#/$defs/shortText" },
+        "proposalStatus": { "const": "PROPOSED" },
+        "implementationStatus": { "const": "NOT_RUN" },
+        "evidenceClass": { "const": "IMPORTED_UNVERIFIED" },
+        "dependsOn": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "whyHere": { "$ref": "#/$defs/text" },
+        "acceptance": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/shortText" } },
+        "notClaims": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/shortText" } },
+        "sourceRefs": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
+      }
+    },
+    "reference": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "url", "publisher", "evidenceClass", "use"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/shortText" },
+        "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+        "publisher": { "$ref": "#/$defs/shortText" },
+        "evidenceClass": { "const": "OBSERVED_SOURCE" },
+        "use": { "$ref": "#/$defs/text" }
+      }
+    },
+    "evidenceDefinition": {
+      "type": "object", "additionalProperties": false,
+      "required": ["value", "meaning"],
+      "properties": {
+        "value": { "$ref": "#/$defs/evidenceClass" },
+        "meaning": { "$ref": "#/$defs/text" }
+      }
+    }
+  }
+}

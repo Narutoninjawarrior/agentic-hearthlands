@@ -9,19 +9,22 @@ const failures = [];
 const pass = (message) => console.log(`PASS ${message}`);
 const fail = (message) => failures.push(message);
 const read = (name) => readFileSync(resolve(root, name), 'utf8');
-let schema, data;
+let schema, data, workboardSchema, workboardPlan, flightCheck;
 try { schema = JSON.parse(read('schema.json')); pass('schema.json parses as JSON'); } catch (error) { fail(`schema.json parse: ${error.message}`); }
 try { data = JSON.parse(read('demo-data.json')); pass('demo-data.json parses as JSON'); } catch (error) { fail(`demo-data.json parse: ${error.message}`); }
+try { workboardSchema = JSON.parse(read('workboard-plan.schema.json')); pass('workboard-plan.schema.json parses as JSON'); } catch (error) { fail(`workboard schema parse: ${error.message}`); }
+try { workboardPlan = JSON.parse(read('workboard-plan.v1.json')); pass('workboard-plan.v1.json parses as JSON'); } catch (error) { fail(`workboard plan parse: ${error.message}`); }
+try { const context = {}; runInNewContext(read('flight-check-core.js'), context); flightCheck = context.KaelFlightCheck; if (flightCheck?.validatePlan) pass('flight-check engine loads without network or runtime dependencies'); else fail('flight-check engine did not expose its offline API'); } catch (error) { fail(`flight-check engine load: ${error.message}`); }
 
-function resolveRef(ref) {
+function resolveRef(ref, schemaRoot = schema) {
   if (!ref.startsWith('#/')) throw new Error(`Unsupported schema ref ${ref}`);
-  return ref.slice(2).split('/').reduce((value, key) => value?.[key.replaceAll('~1', '/').replaceAll('~0', '~')], schema);
+  return ref.slice(2).split('/').reduce((value, key) => value?.[key.replaceAll('~1', '/').replaceAll('~0', '~')], schemaRoot);
 }
-function schemaErrors(value, rule, path = '$') {
-  if (rule.$ref) return schemaErrors(value, resolveRef(rule.$ref), path);
+function schemaErrors(value, rule, path = '$', schemaRoot = schema) {
+  if (rule.$ref) return schemaErrors(value, resolveRef(rule.$ref, schemaRoot), path, schemaRoot);
   const errors = [];
   if (rule.oneOf) {
-    const matches = rule.oneOf.filter((candidate) => schemaErrors(value, candidate, path).length === 0).length;
+    const matches = rule.oneOf.filter((candidate) => schemaErrors(value, candidate, path, schemaRoot).length === 0).length;
     if (matches !== 1) return [`${path}: expected exactly one oneOf branch, matched ${matches}`];
     return errors;
   }
@@ -49,12 +52,13 @@ function schemaErrors(value, rule, path = '$') {
   if (Array.isArray(value)) {
     if (rule.minItems !== undefined && value.length < rule.minItems) errors.push(`${path}: fewer than minItems`);
     if (rule.maxItems !== undefined && value.length > rule.maxItems) errors.push(`${path}: more than maxItems`);
-    if (rule.items) value.forEach((item, index) => errors.push(...schemaErrors(item, rule.items, `${path}[${index}]`)));
+    if (rule.uniqueItems && new Set(value.map((item) => JSON.stringify(item))).size !== value.length) errors.push(`${path}: duplicate items`);
+    if (rule.items) value.forEach((item, index) => errors.push(...schemaErrors(item, rule.items, `${path}[${index}]`, schemaRoot)));
   }
   if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
     for (const key of rule.required ?? []) if (!Object.hasOwn(value, key)) errors.push(`${path}: missing required ${key}`);
     if (rule.additionalProperties === false) for (const key of Object.keys(value)) if (!Object.hasOwn(rule.properties ?? {}, key)) errors.push(`${path}: unexpected property ${key}`);
-    for (const [key, childRule] of Object.entries(rule.properties ?? {})) if (Object.hasOwn(value, key)) errors.push(...schemaErrors(value[key], childRule, `${path}.${key}`));
+    for (const [key, childRule] of Object.entries(rule.properties ?? {})) if (Object.hasOwn(value, key)) errors.push(...schemaErrors(value[key], childRule, `${path}.${key}`, schemaRoot));
   }
   return errors;
 }
@@ -77,6 +81,24 @@ if (schema) {
   }
   if (schema.$defs?.contract?.properties?.greenlight && schema.$defs?.contract?.properties?.agentTarget) pass('schema models agent-neutral target and explicit greenlight');
   else fail('schema lacks contract target/greenlight fields');
+}
+
+if (workboardSchema && workboardPlan) {
+  if (workboardSchema.$schema === 'https://json-schema.org/draft/2020-12/schema' && workboardSchema.additionalProperties === false) pass('workboard schema is a closed Draft 2020-12 contract');
+  else fail('workboard schema draft or closed-object boundary is missing');
+  const planSchemaErrors = schemaErrors(workboardPlan, workboardSchema, '$', workboardSchema);
+  if (planSchemaErrors.length) planSchemaErrors.forEach((error) => fail(`workboard schema validation: ${error}`));
+  else pass('canonical workboard plan validates against its JSON Schema');
+  const planErrors = flightCheck?.validatePlan(workboardPlan) ?? ['flight-check engine unavailable'];
+  if (planErrors.length) planErrors.forEach((error) => fail(`workboard semantic validation: ${error}`));
+  else pass('workboard dependency graph is acyclic and ordered, with all implementation statuses NOT_RUN');
+  const generatedContext = {};
+  try {
+    runInNewContext(read('workboard-plan.generated.js'), generatedContext);
+    const canonical = (value) => Array.isArray(value) ? Array.from(value, canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])])) : value;
+    if (JSON.stringify(canonical(generatedContext.KaelFlightPlan)) === JSON.stringify(canonical(workboardPlan))) pass('generated browser plan exactly mirrors canonical JSON');
+    else fail('generated browser plan differs from canonical JSON');
+  } catch (error) { fail(`generated plan load: ${error.message}`); }
 }
 
 if (schema && data) {
@@ -133,17 +155,25 @@ if (schema && data) {
     const extraProperty = JSON.parse(JSON.stringify(data)); extraProperty.projects[0].unexpected = true;
     if (runtimeValidator(extraProperty).some((error) => error.includes('unexpected property'))) pass('runtime import rejects undeclared record properties');
     else fail('runtime import did not reject undeclared record properties');
+
+    const extendedContract = JSON.parse(JSON.stringify(data));
+    extendedContract.contracts[0].reviewerTarget = 'independent-reviewer';
+    extendedContract.contracts[0].stopConditions = ['missing authorization evidence', 'project scope mismatch'];
+    if (!runtimeValidator(extendedContract).length) pass('runtime import accepts optional reviewer and stop-condition fields');
+    else runtimeValidator(extendedContract).forEach((error) => fail(`optional contract fields: ${error}`));
   }
 }
 
 const html = read('index.html');
 const js = read('app.js');
 const validatorSource = read('bundle-validation.js');
+const flightCoreSource = read('flight-check-core.js');
+const generatedPlanSource = read('workboard-plan.generated.js');
 const css = read('styles.css');
 const readme = read('README.md');
-if (html.includes('styles.css') && html.includes('bundle-validation.js') && html.includes('app.js')) pass('HTML references local CSS, validator, and application JavaScript'); else fail('HTML missing a local app asset');
-if (/https?:\/\//i.test(`${html}\n${js}\n${validatorSource}\n${css}`) || /@import\s/i.test(css)) fail('application assets contain an external URL/import; inspect network boundary'); else pass('application assets contain no external URL, import, or dependency');
-if (/fetch\s*\(|XMLHttpRequest|WebSocket\s*\(|EventSource\s*\(/.test(`${js}\n${validatorSource}`)) fail('application JavaScript includes a network-capable API; review local-only claim'); else pass('application JavaScript has no fetch/XHR/WebSocket/EventSource calls');
+if (html.includes('styles.css') && html.includes('bundle-validation.js') && html.includes('flight-check-core.js') && html.includes('workboard-plan.generated.js') && html.includes('app.js')) pass('HTML references local CSS, plan, validator, engine, and application JavaScript'); else fail('HTML missing a local app asset');
+if (/https?:\/\//i.test(`${html}\n${js}\n${validatorSource}\n${flightCoreSource}\n${css}`) || /@import\s/i.test(css)) fail('application assets contain an external URL/import; inspect network boundary'); else pass('application assets contain no external URL, import, or dependency');
+if (/fetch\s*\(|XMLHttpRequest|WebSocket\s*\(|EventSource\s*\(/.test(`${js}\n${validatorSource}\n${flightCoreSource}\n${generatedPlanSource}`)) fail('application JavaScript includes a network-capable API; review local-only claim'); else pass('application JavaScript has no fetch/XHR/WebSocket/EventSource calls');
 if (!/api\/(relay|hearth)/i.test(js) && /No f88|does not contact a network endpoint|No API/i.test(readme)) pass('README boundary claim matches app source'); else fail('f88/network integration boundary needs review');
 if (!/indexedDB/i.test(js)) fail('browser persistence does not mention IndexedDB'); else pass('browser-local IndexedDB persistence path is present');
 if (/transaction\.oncomplete\s*=\s*\(\)\s*=>\s*resolve\(result\)/.test(js) && /request\.onsuccess\s*=\s*\(\)\s*=>\s*\{ result = request\.result; \}/.test(js)) pass('IndexedDB operation waits for transaction completion before resolving');

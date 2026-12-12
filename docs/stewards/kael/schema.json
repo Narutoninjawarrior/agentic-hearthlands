@@ -73,6 +73,8 @@
         "deliverables": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 500 } },
         "acceptance": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 500 } },
         "checkpoints": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 500 } },
+        "reviewerTarget": { "type": "string", "maxLength": 120 },
+        "stopConditions": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 500 } },
         "riskLevel": { "enum": ["low", "medium", "high"] },
         "status": { "enum": ["draft", "ready_for_greenlight", "greenlit_local", "in_progress_local", "review_local", "complete_local", "blocked_local"] },
         "greenlight": { "$ref": "#/$defs/greenlight" }, "evidenceClass": { "$ref": "#/$defs/demoOrLocal" },

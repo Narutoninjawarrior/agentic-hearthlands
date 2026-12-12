@@ -36,3 +36,22 @@ Do not connect this prototype to server endpoints or add another authority layer
 ## Bundle format
 
 `schema.json` is JSON Schema Draft 2020-12. `demo-data.json` is a complete synthetic package in format `hearthlands-kael-workbench`, version `1`. It separates projects, artifacts, contracts, checkpoints, events, and optional embedded attachments. Record evidence classes are explicit and intentionally distinguish demo data, user-local inputs, and imported-but-unverified material.
+
+
+## Offline flight-check & workboard
+
+The **Flight-check board** adds a runnable, local-only review surface for a project already in this browser. Choose the project explicitly and run a local record check. It inspects project links, contract fields, artifact provenance, available user-selected file bytes, and checkpoint notes. If local bytes are present, it recomputes their SHA-256 and compares it with the saved digest; a match is only byte-integrity evidence for this browser’s current file.
+
+The check asks for an objective, in/out scope, inputs, deliverables, acceptance checks, checkpoints, an independent reviewer target, and stop conditions. New contracts collect reviewer and stop-condition fields; those fields are optional in bundle version 1 so older packages still import, and any missing values appear as flight-check gaps. A slice card can prefill a local draft contract for the selected project. Saving that draft does not approve it, dispatch an agent, or run a build.
+
+The board’s only aggregate outcomes are `PROJECT_NOT_SELECTED`, `LOCAL_INPUTS_NEEDED`, and `LOCAL_RECORDS_REVIEWABLE`. The latter means the saved records are shaped for a person to inspect; it does not mean a task is ready or authorized to execute. Identity/room authorization, execution, agent dispatch, independent review/quorum, live posture, and SSE/replay are always `NOT_RUN`.
+
+`workboard-plan.v1.json` is the canonical plan data. It records the ten prompt-derived slices as `IMPORTED_UNVERIFIED`, their dependency recommendation as `PROPOSED`, and every slice’s implementation status as `NOT_RUN`. `workboard-plan.schema.json` defines the structure and `workboard-plan.generated.js` is the checked-in browser asset generated from the JSON. Rebuild it and run the offline tests from this folder:
+
+```sh
+node compile-plan.mjs
+node --test flight-check.test.mjs
+node verify.mjs
+```
+
+The plan’s external references are ordinary links; the prototype does not load them automatically. A person may open one by clicking it. The dependency reasoning and explicit NOT_RUN matrix are in [FLIGHTCHECK-DEPENDENCY-CHARTER.md](FLIGHTCHECK-DEPENDENCY-CHARTER.md). This addition remains inside this folder and does not inspect or integrate the active One Cart or serving checkout.

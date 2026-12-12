@@ -102,11 +102,14 @@
 
     data.contracts.forEach((row, index) => {
       const path = `$.contracts[${index}]`;
-      if (!object(row, path, ['id', 'projectId', 'title', 'purpose', 'agentTarget', 'scopeIn', 'scopeOut', 'inputs', 'deliverables', 'acceptance', 'checkpoints', 'riskLevel', 'status', 'greenlight', 'evidenceClass', 'createdAt'])) return;
+      const required = ['id', 'projectId', 'title', 'purpose', 'agentTarget', 'scopeIn', 'scopeOut', 'inputs', 'deliverables', 'acceptance', 'checkpoints', 'riskLevel', 'status', 'greenlight', 'evidenceClass', 'createdAt'];
+      if (!object(row, path, required, [...required, 'reviewerTarget', 'stopConditions'])) return;
       id(row.id, `${path}.id`); unique([row], path, recordIds); allIds.add(row.id);
       id(row.projectId, `${path}.projectId`); if (!projectById.has(row.projectId)) add(`${path}.projectId`, 'project is missing from bundle');
       string(row.title, `${path}.title`, { min: 1, max: 160 }); text(row.purpose, `${path}.purpose`); string(row.agentTarget, `${path}.agentTarget`, { min: 1, max: 120 });
       for (const key of ['scopeIn', 'scopeOut', 'inputs', 'deliverables', 'acceptance', 'checkpoints']) stringList(row[key], `${path}.${key}`, 500);
+      if (Object.hasOwn(row, 'reviewerTarget')) string(row.reviewerTarget, `${path}.reviewerTarget`, { max: 120 });
+      if (Object.hasOwn(row, 'stopConditions')) stringList(row.stopConditions, `${path}.stopConditions`, 500);
       enumValue(row.riskLevel, `${path}.riskLevel`, ['low', 'medium', 'high']); enumValue(row.status, `${path}.status`, contractStatuses); evidence(row.evidenceClass, `${path}.evidenceClass`); dateTime(row.createdAt, `${path}.createdAt`);
       const greenlightPath = `${path}.greenlight`;
       if (object(row.greenlight, greenlightPath, ['required', 'status', 'actor', 'at', 'note'])) {

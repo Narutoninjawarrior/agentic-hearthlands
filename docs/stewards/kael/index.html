@@ -7,6 +7,8 @@
   <title>Hearthlands Workbench — Local Prototype</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="bundle-validation.js"></script>
+  <script defer src="flight-check-core.js"></script>
+  <script defer src="workboard-plan.generated.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -23,6 +25,7 @@
         <button class="nav-item" data-nav="artifacts"><span class="nav-icon">◇</span>Artifacts <span id="nav-artifact-count" class="nav-count">0</span></button>
         <button class="nav-item" data-nav="contracts"><span class="nav-icon">▤</span>Build contracts <span id="nav-contract-count" class="nav-count">0</span></button>
         <button class="nav-item" data-nav="checkpoints"><span class="nav-icon">◷</span>Evidence & checkpoints</button>
+        <button class="nav-item" data-nav="flightcheck"><span class="nav-icon">⌕</span>Flight-check board</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="guard-card"><div class="guard-icon">⌑</div><strong>Boundary first</strong><p>No server calls, agent dispatch, room access, or identity authority in this prototype.</p><a href="README.md">Read the boundary notes <span>↗</span></a></div>
