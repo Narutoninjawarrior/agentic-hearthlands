@@ -1,0 +1,84 @@
+name: Hearth Core
+
+on:
+  push:
+    branches:
+      - 'kael/**'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run core, workbench, and static verification tests
+        run: npm test
+
+      - name: Verify reproducible cart outputs
+        run: |
+          npm run build:carts
+          git diff --exit-code -- packages/hearth-core/carts/out
+
+      - name: Verify positive cart receipt
+        run: npm run verify:cart -- packages/hearth-core/carts/out/hearth-ember.wasm
+
+      - name: Verify all negative fixtures and pinned findings through the CLI
+        shell: bash
+        run: |
+          declare -A expected=(
+            [bad-magic]=BAD_MAGIC
+            [bad-version]=BAD_VERSION
+            [oversize]=CART_TOO_LARGE
+            [forbidden-import]=FORBIDDEN_IMPORT
+            [wrong-signature]=WRONG_IMPORT_SIGNATURE
+            [missing-update]=UPDATE_EXPORT_REQUIRED
+            [two-page-memory]=BAD_MEMORY_LIMIT
+            [truncated-section]=TRUNCATED_BINARY
+            [overlong-leb]=OVERLONG_LEB128
+            [duplicate-export]=DUPLICATE_EXPORT
+            [invalid-export-index]=INVALID_EXPORT_INDEX
+            [memory-grow]=MEMORY_GROW_FORBIDDEN
+          )
+          shopt -s nullglob
+          files=(packages/hearth-core/fixtures/bad-carts/*.wasm)
+          test "${#files[@]}" -eq "${#expected[@]}"
+          for file in "${files[@]}"; do
+            name="$(basename "$file" .wasm)"
+            code="${expected[$name]:-}"
+            test -n "$code"
+            if output="$(npm run --silent verify:cart -- "$file" 2>&1)"; then
+              echo "Expected failure for $file" >&2
+              exit 1
+            fi
+            grep -q '"result": "FAIL"' <<<"$output"
+            grep -q "\"code\": \"$code\"" <<<"$output"
+            echo "Pinned finding verified: $name -> $code"
+          done
+
+      - name: Run Kael workbench tests and offline verifier
+        run: |
+          node --test docs/stewards/kael/*.test.mjs
+          node docs/stewards/kael/verify.mjs
+
+      - name: Check patch whitespace
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+            if [[ "$base" =~ ^0+$ ]]; then base="$(git rev-parse HEAD^)"; fi
+          fi
+          git diff --check "$base" HEAD

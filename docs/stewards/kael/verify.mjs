@@ -81,6 +81,12 @@ if (schema) {
   }
   if (schema.$defs?.contract?.properties?.greenlight && schema.$defs?.contract?.properties?.agentTarget) pass('schema models agent-neutral target and explicit greenlight');
   else fail('schema lacks contract target/greenlight fields');
+  const contractRequired = schema.$defs?.contract?.required ?? [];
+  const contractV2Fields = ['reviewerTarget', 'stopConditions', 'version', 'contentSha256'];
+  const greenlightRequired = schema.$defs?.greenlight?.required ?? [];
+  const greenlightBindingFields = ['contractVersion', 'contentSha256'];
+  if (contractV2Fields.every((field) => contractRequired.includes(field)) && greenlightBindingFields.every((field) => greenlightRequired.includes(field))) pass('v2 schema requires reviewer, stop conditions, contract version/hash, and greenlight binding fields');
+  else fail('v2 schema does not require all reviewer/stop/version/hash/greenlight binding fields');
 }
 
 if (workboardSchema && workboardPlan) {
@@ -105,7 +111,7 @@ if (schema && data) {
   const errors = schemaErrors(data, schema);
   if (errors.length) errors.forEach((error) => fail(`fixture schema validation: ${error}`));
   else pass('demo-data.json validates against schema.json');
-  if (data.format === 'hearthlands-kael-workbench' && data.version === 1 && data.evidenceClass === 'LOCAL_WORKBENCH_EXPORT') pass('fixture has supported bundle format/version');
+  if (data.format === 'hearthlands-kael-workbench' && data.version === 2 && data.evidenceClass === 'LOCAL_WORKBENCH_EXPORT') pass('fixture has supported v2 bundle format/version');
   else fail('fixture bundle header is invalid');
   const ids = new Map();
   for (const collection of ['projects', 'artifacts', 'contracts', 'checkpoints', 'events']) {
@@ -156,24 +162,35 @@ if (schema && data) {
     if (runtimeValidator(extraProperty).some((error) => error.includes('unexpected property'))) pass('runtime import rejects undeclared record properties');
     else fail('runtime import did not reject undeclared record properties');
 
-    const extendedContract = JSON.parse(JSON.stringify(data));
-    extendedContract.contracts[0].reviewerTarget = 'independent-reviewer';
-    extendedContract.contracts[0].stopConditions = ['missing authorization evidence', 'project scope mismatch'];
-    if (!runtimeValidator(extendedContract).length) pass('runtime import accepts optional reviewer and stop-condition fields');
-    else runtimeValidator(extendedContract).forEach((error) => fail(`optional contract fields: ${error}`));
+    const selfReview = JSON.parse(JSON.stringify(data));
+    selfReview.contracts[0].reviewerTarget = ' ANY CHOSEN   AGENT (EXAMPLE ONLY) ';
+    if (runtimeValidator(selfReview).some((error) => error.includes('reviewer target must differ'))) pass('runtime import rejects case/whitespace-normalized maker self-review');
+    else fail('runtime import did not reject normalized self-review');
+
+    const staleGreenlight = JSON.parse(JSON.stringify(data));
+    staleGreenlight.contracts[0].greenlight = { required: true, status: 'given_local', actor: 'Local browser user', at: '2026-12-12T00:00:00.000Z', contractVersion: 2, contentSha256: 'b'.repeat(64), note: 'Verification-only stale binding.' };
+    if (runtimeValidator(staleGreenlight).some((error) => error.includes('greenlight must bind the current contract version and content SHA-256'))) pass('runtime import rejects a greenlight bound to stale contract content');
+    else fail('runtime import did not reject stale greenlight binding');
   }
 }
 
 const html = read('index.html');
 const js = read('app.js');
+const intakeSource = read('cartridge-intake.mjs');
+const contractIntegritySource = read('contract-integrity.js');
 const validatorSource = read('bundle-validation.js');
 const flightCoreSource = read('flight-check-core.js');
 const generatedPlanSource = read('workboard-plan.generated.js');
 const css = read('styles.css');
 const readme = read('README.md');
-if (html.includes('styles.css') && html.includes('bundle-validation.js') && html.includes('flight-check-core.js') && html.includes('workboard-plan.generated.js') && html.includes('app.js')) pass('HTML references local CSS, plan, validator, engine, and application JavaScript'); else fail('HTML missing a local app asset');
-if (/https?:\/\//i.test(`${html}\n${js}\n${validatorSource}\n${flightCoreSource}\n${css}`) || /@import\s/i.test(css)) fail('application assets contain an external URL/import; inspect network boundary'); else pass('application assets contain no external URL, import, or dependency');
-if (/fetch\s*\(|XMLHttpRequest|WebSocket\s*\(|EventSource\s*\(/.test(`${js}\n${validatorSource}\n${flightCoreSource}\n${generatedPlanSource}`)) fail('application JavaScript includes a network-capable API; review local-only claim'); else pass('application JavaScript has no fetch/XHR/WebSocket/EventSource calls');
+if (html.includes('styles.css') && html.includes('bundle-validation.js') && html.includes('contract-integrity.js') && html.includes('flight-check-core.js') && html.includes('workboard-plan.generated.js') && html.includes('app.js') && html.includes('<script type="module" src="cartridge-intake.mjs"></script>')) pass('HTML references local CSS, plan, validators, integrity script, app script, and module-based WASM intake'); else fail('HTML missing a local app asset or module-based intake wiring');
+const csp = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/i)?.[1];
+if (csp === "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'") pass('strict local-only CSP matches the requested source policy'); else fail('strict CSP is missing or has an unexpected policy');
+if (/style\s*=|\.style\./i.test(`${html}\n${js}`)) fail('application creates or contains inline styles blocked by the strict CSP'); else pass('application has no inline style attributes or style-property writes');
+if (/https?:\/\//i.test(`${html}\n${js}\n${validatorSource}\n${flightCoreSource}\n${css}`) || /@import\s/i.test(css)) fail('application assets contain an external URL/import; inspect network boundary'); else pass('application assets contain no external URL/import/dependency');
+if (/fetch\s*\(|XMLHttpRequest|WebSocket\s*\(|EventSource\s*\(/.test(`${js}\n${intakeSource}\n${contractIntegritySource}\n${validatorSource}\n${flightCoreSource}\n${generatedPlanSource}`)) fail('application JavaScript includes a network-capable API; review local-only claim'); else pass('application JavaScript has no fetch/XHR/WebSocket/EventSource calls');
+if (js.includes('wasm-intake-dropzone') && js.includes('KaelCartridgeIntake.inspect') && js.includes('LOCAL RECEIPT') && js.includes('PARSE ONLY')) pass('dedicated .wasm drop zone calls the shared checker and labels receipts local/parse-only'); else fail('browser WASM intake path is missing or does not preserve its boundary label');
+if (js.includes('core.validatePlan(plan, { verifyLedgerReceipt: receiptVerifier })') && js.includes('core.resolveImplementationStatus(slice, receiptVerifier)') && js.includes('receiptBackedCount')) pass('workboard validates and counts status only through an optional receipt verifier'); else fail('workboard status UI bypasses or omits receipt verification');
 if (!/api\/(relay|hearth)/i.test(js) && /No f88|does not contact a network endpoint|No API/i.test(readme)) pass('README boundary claim matches app source'); else fail('f88/network integration boundary needs review');
 if (!/indexedDB/i.test(js)) fail('browser persistence does not mention IndexedDB'); else pass('browser-local IndexedDB persistence path is present');
 if (/transaction\.oncomplete\s*=\s*\(\)\s*=>\s*resolve\(result\)/.test(js) && /request\.onsuccess\s*=\s*\(\)\s*=>\s*\{ result = request\.result; \}/.test(js)) pass('IndexedDB operation waits for transaction completion before resolving');

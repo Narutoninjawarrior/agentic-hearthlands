@@ -8,7 +8,7 @@
 
   const PLAN_FORMAT = 'hearthlands-kael-flightcheck-plan';
   const EVIDENCE = Object.freeze(['OBSERVED_LOCAL', 'OBSERVED_SOURCE', 'PROPOSED', 'IMPORTED_UNVERIFIED', 'ILLUSTRATIVE_DEMO', 'DIRECT_TEST', 'NOT_RUN']);
-  const CHECK_STATES = Object.freeze(['PASS_LOCAL', 'GAP', 'BLOCKED', 'UNVERIFIED', 'ILLUSTRATIVE', 'NOT_RUN']);
+  const CHECK_STATES = Object.freeze(['PASS_LOCAL', 'SELF_RECORDED', 'GAP', 'BLOCKED', 'UNVERIFIED', 'ILLUSTRATIVE', 'NOT_RUN']);
   const ALWAYS_NOT_RUN = Object.freeze([
     { id: 'room-authority', title: 'Live identity and room authorization', detail: 'NOT_RUN — no account, room, identity, or server boundary was queried.' },
     { id: 'runtime-execution', title: 'Build, WASM, Worker, or WASI execution', detail: 'NOT_RUN — this checker parses local records only and executes no project code.' },
@@ -32,15 +32,15 @@
   const evidenceToState = (value) => value === 'ILLUSTRATIVE_DEMO' ? 'ILLUSTRATIVE' : value === 'IMPORTED_UNVERIFIED' ? 'UNVERIFIED' : 'PASS_LOCAL';
   const makeCheck = (id, title, state, evidenceClass, detail, sourceIds = []) => ({ id, title, state, evidenceClass, detail, sourceIds });
 
-  function validatePlan(plan) {
+  function validatePlan(plan, { verifyLedgerReceipt } = {}) {
     const errors = [];
     const add = (message) => errors.push(message);
     if (!plan || typeof plan !== 'object' || Array.isArray(plan)) return ['plan must be an object'];
     if (plan.format !== PLAN_FORMAT) add(`format must be ${PLAN_FORMAT}`);
     if (plan.version !== 1) add('version must be 1');
     if (!plan.source || plan.source.evidenceClass !== 'IMPORTED_UNVERIFIED' || plan.source.implementationStatus !== 'NOT_RUN') add('prompt source must remain imported/unverified and NOT_RUN');
-    if (!Array.isArray(plan.slices) || plan.slices.length !== 10) add('exactly ten proposed slices are required');
-    if (!Array.isArray(plan.recommendedOrder) || plan.recommendedOrder.length !== 10) add('recommendedOrder must list each of the ten slices');
+    if (!Array.isArray(plan.slices) || plan.slices.length !== 12) add('exactly twelve proposed slices are required');
+    if (!Array.isArray(plan.recommendedOrder) || plan.recommendedOrder.length !== 12) add('recommendedOrder must list each of the twelve slices');
     const slices = Array.isArray(plan.slices) ? plan.slices : [];
     const ids = new Set();
     for (const item of slices) {
@@ -48,9 +48,13 @@
       if (typeof item.id !== 'string' || !item.id) { add('slice id must be a non-empty string'); continue; }
       if (ids.has(item.id)) add(`duplicate slice id ${item.id}`);
       ids.add(item.id);
-      if (!Number.isInteger(item.number) || item.number < 1 || item.number > 10) add(`${item.id}: number must be 1–10`);
+      if (!Number.isInteger(item.number) || item.number < 1 || item.number > 12) add(`${item.id}: number must be 1–12`);
       if (item.proposalStatus !== 'PROPOSED') add(`${item.id}: proposalStatus must remain PROPOSED`);
-      if (item.implementationStatus !== 'NOT_RUN') add(`${item.id}: implementationStatus must remain NOT_RUN`);
+      if (!['NOT_RUN', 'RECEIPT_BACKED'].includes(item.implementationStatus)) add(`${item.id}: unsupported implementationStatus`);
+      if (item.implementationStatus === 'RECEIPT_BACKED') {
+        if (typeof item.implementationReceiptId !== 'string' || !item.implementationReceiptId) add(`${item.id}: RECEIPT_BACKED requires a ledger receipt ID`);
+        else if (typeof verifyLedgerReceipt !== 'function' || verifyLedgerReceipt(item.implementationReceiptId, item) !== true) add(`${item.id}: RECEIPT_BACKED requires a verified ledger receipt`);
+      }
       if (item.evidenceClass !== 'IMPORTED_UNVERIFIED') add(`${item.id}: source evidence must remain IMPORTED_UNVERIFIED`);
       if (!Array.isArray(item.dependsOn)) add(`${item.id}: dependsOn must be an array`);
       if (!Array.isArray(item.acceptance) || !item.acceptance.length) add(`${item.id}: acceptance criteria are required`);
@@ -103,6 +107,11 @@
     return [...new Set(errors)];
   }
 
+  function resolveImplementationStatus(slice, verifyLedgerReceipt) {
+    if (slice?.implementationStatus !== 'RECEIPT_BACKED' || typeof slice.implementationReceiptId !== 'string' || !slice.implementationReceiptId) return 'NOT_RUN';
+    return typeof verifyLedgerReceipt === 'function' && verifyLedgerReceipt(slice.implementationReceiptId, slice) === true ? 'RECEIPT_BACKED' : 'NOT_RUN';
+  }
+
   function projectFlightCheck(bundle, projectId, localArtifactChecks = {}) {
     const projects = Array.isArray(bundle?.projects) ? bundle.projects : [];
     const artifacts = Array.isArray(bundle?.artifacts) ? bundle.artifacts : [];
@@ -135,6 +144,8 @@
       linkProblems ? `${linkProblems} dangling or cross-project link(s) were found in the current local bundle.` : hasLocalRecords ? `${projectArtifacts.length} artifact(s), ${projectContracts.length} contract(s), and ${projectCheckpoints.length} checkpoint(s) are indexed for this project. Linkage is local metadata only.` : 'No local artifacts, contracts, or checkpoints are linked yet; add a bounded task and its evidence trail.', [project.id, ...projectContracts.map((row) => row.id), ...projectArtifacts.map((row) => row.id), ...projectCheckpoints.map((row) => row.id)]));
 
     const requiredFields = [
+      ['contract version', (row) => Number.isInteger(row?.version) && row.version > 0],
+      ['contract content SHA-256', (row) => typeof row?.contentSha256 === 'string' && /^[a-f0-9]{64}$/.test(row.contentSha256)],
       ['objective', (row) => text(row?.purpose)],
       ['agent target', (row) => text(row?.agentTarget)],
       ['in-scope boundary', (row) => list(row?.scopeIn).length],
@@ -143,7 +154,7 @@
       ['deliverables', (row) => list(row?.deliverables).length],
       ['acceptance criteria', (row) => list(row?.acceptance).length],
       ['planned checkpoints', (row) => list(row?.checkpoints).length],
-      ['independent reviewer target', (row) => text(row?.reviewerTarget)],
+      ['independent reviewer target', (row) => text(row?.reviewerTarget) && text(row?.agentTarget).toLowerCase().replace(/\s+/g, '') !== text(row?.reviewerTarget).toLowerCase().replace(/\s+/g, '')],
       ['stop conditions', (row) => list(row?.stopConditions).length]
     ];
     if (!projectContracts.length) {
@@ -190,18 +201,21 @@
         const notes = list(item.evidence).map(text).filter(Boolean);
         const saysNotRun = notes.some((note) => /^NOT_RUN\b|\bnot run\b/i.test(note));
         if (item.status !== 'recorded_local' || !notes.length || saysNotRun) return { state: 'NOT_RUN', evidenceClass: 'NOT_RUN', detail: `${item.title}: planned or explicitly NOT_RUN; no completed observation is claimed.` };
-        return { state: 'PASS_LOCAL', evidenceClass: 'OBSERVED_LOCAL', detail: `${item.title}: a local note is marked recorded; it is not an independently reproduced test.` };
+        return { state: 'SELF_RECORDED', evidenceClass: 'OBSERVED_LOCAL', detail: `${item.title}: self-recorded local note; it is not an independently reproduced test.` };
       });
       const state = checkpointFindings.some((item) => item.state === 'GAP') ? 'GAP'
-        : checkpointFindings.every((item) => item.state === 'PASS_LOCAL') ? 'PASS_LOCAL'
+        : checkpointFindings.every((item) => ['SELF_RECORDED', 'PASS_LOCAL'].includes(item.state)) && checkpointFindings.some((item) => item.state === 'SELF_RECORDED') ? 'SELF_RECORDED'
+          : checkpointFindings.every((item) => item.state === 'PASS_LOCAL') ? 'PASS_LOCAL'
           : checkpointFindings.some((item) => item.state === 'ILLUSTRATIVE') ? 'ILLUSTRATIVE'
             : checkpointFindings.some((item) => item.state === 'UNVERIFIED') ? 'UNVERIFIED' : 'NOT_RUN';
-      const evidenceClass = state === 'PASS_LOCAL' ? 'OBSERVED_LOCAL' : state === 'ILLUSTRATIVE' ? 'ILLUSTRATIVE_DEMO' : state === 'UNVERIFIED' ? 'IMPORTED_UNVERIFIED' : 'NOT_RUN';
+      const evidenceClass = state === 'PASS_LOCAL' || state === 'SELF_RECORDED' ? 'OBSERVED_LOCAL' : state === 'ILLUSTRATIVE' ? 'ILLUSTRATIVE_DEMO' : state === 'UNVERIFIED' ? 'IMPORTED_UNVERIFIED' : 'NOT_RUN';
       checks.push(makeCheck('checkpoint-evidence', 'Checkpoint and evidence trail', state, evidenceClass, checkpointFindings.map((item) => item.detail).join(' '), projectCheckpoints.map((row) => row.id)));
     }
 
-    const localGreenlights = projectContracts.filter((contract) => contract.greenlight?.status === 'given_local').length;
-    checks.push(makeCheck('local-human-gate', 'Local human gate record', localGreenlights ? 'PASS_LOCAL' : 'NOT_RUN', localGreenlights ? 'OBSERVED_LOCAL' : 'NOT_RUN', localGreenlights ? `${localGreenlights} contract(s) contain a local greenlight field. It is not authenticated approval and does not authorize an external action.` : 'No local greenlight was recorded. This checker does not request, infer, or require one to inspect the packet.', projectContracts.map((row) => row.id)));
+    const isCurrentGreenlight = (contract) => contract.greenlight?.status === 'given_local' && contract.greenlight.contractVersion === contract.version && contract.greenlight.contentSha256 === contract.contentSha256;
+    const localGreenlights = projectContracts.filter(isCurrentGreenlight).length;
+    const staleGreenlights = projectContracts.filter((contract) => contract.greenlight?.status === 'given_local' && !isCurrentGreenlight(contract)).length;
+    checks.push(makeCheck('local-human-gate', 'Local human gate record', staleGreenlights ? 'BLOCKED' : localGreenlights ? 'PASS_LOCAL' : 'NOT_RUN', staleGreenlights || localGreenlights ? 'OBSERVED_LOCAL' : 'NOT_RUN', staleGreenlights ? `${staleGreenlights} local greenlight(s) do not match the current contract version and content hash; they are invalid.` : localGreenlights ? `${localGreenlights} contract(s) have a local greenlight bound to the current version and content hash. It is not authenticated approval and does not authorize an external action.` : 'No current local greenlight was recorded. This checker does not request, infer, or require one to inspect the packet.', projectContracts.map((row) => row.id)));
     checks.push(...ALWAYS_NOT_RUN.map((item) => makeCheck(item.id, item.title, 'NOT_RUN', 'NOT_RUN', item.detail, [])));
 
     const hasGap = checks.some((item) => item.state === 'GAP' || item.state === 'BLOCKED');
@@ -218,5 +232,5 @@
     });
   }
 
-  return Object.freeze({ PLAN_FORMAT, EVIDENCE, CHECK_STATES, ALWAYS_NOT_RUN, validatePlan, projectFlightCheck, recordEvidence });
+  return Object.freeze({ PLAN_FORMAT, EVIDENCE, CHECK_STATES, ALWAYS_NOT_RUN, validatePlan, resolveImplementationStatus, projectFlightCheck, recordEvidence });
 });

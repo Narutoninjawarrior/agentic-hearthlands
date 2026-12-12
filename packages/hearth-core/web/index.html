@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="sandbox-origin" content="__SANDBOX_ORIGIN__">
+  <title>Hearth Core · Cart preview</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header><p class="eyebrow">HEARTH CORE · TIER 2 PREVIEW</p><h1>Hearth Ember</h1><p class="lede">A small WASM-4 cartridge rendered by a dedicated Worker. Use the arrow keys to move the ember; press X or Space to score.</p></header>
+    <section class="boundary"><strong>Dedicated Worker · separate origin · COOP/COEP · CSP — preview, not acceptance</strong><span>This is a browser responsiveness boundary, not an OS security sandbox. Uploaded or arbitrary code is not accepted here.</span></section>
+    <section class="grid">
+      <div class="screen-wrap"><canvas id="screen" width="160" height="160" aria-label="Hearth Ember preview"></canvas><div class="controls"><button id="start" type="button">Start preview</button><button id="stop" type="button" disabled>Stop / terminate</button><button id="left" type="button" aria-label="Move left">←</button><button id="right" type="button" aria-label="Move right">→</button><button id="score" type="button">X · Score</button></div></div>
+      <aside class="panel"><h2>Observed posture</h2><dl><dt>crossOriginIsolated</dt><dd id="isolated">checking…</dd><dt>Cart receipt</dt><dd id="receipt">not checked</dd><dt>Worker state</dt><dd id="worker-state">stopped</dd><dt>Frames</dt><dd id="frames">0</dd><dt>Latest frame time</dt><dd id="frame-ms">—</dd></dl><h2>Local telemetry</h2><ol id="events" aria-live="polite"></ol></aside>
+    </section>
+    <p class="footnote">Preview execution is local to this browser. It does not establish gameplay acceptance, security isolation, live room authority, or independent review.</p>
+  </main>
+</body>
+</html>

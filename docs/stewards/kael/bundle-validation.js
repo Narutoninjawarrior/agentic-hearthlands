@@ -63,7 +63,7 @@
 
     if (!object(data, '$', ['format', 'version', 'exportedAt', 'evidenceClass', 'projects', 'artifacts', 'contracts', 'checkpoints', 'events', 'attachments'])) return errors;
     enumValue(data.format, '$.format', ['hearthlands-kael-workbench']);
-    if (data.version !== 1) add('$.version', 'expected 1');
+    if (data.version !== 2) add('$.version', 'expected 2; migrate v1 bundles before validation');
     dateTime(data.exportedAt, '$.exportedAt');
     enumValue(data.evidenceClass, '$.evidenceClass', ['LOCAL_WORKBENCH_EXPORT']);
     const collections = ['projects', 'artifacts', 'contracts', 'checkpoints', 'events', 'attachments'];
@@ -102,20 +102,28 @@
 
     data.contracts.forEach((row, index) => {
       const path = `$.contracts[${index}]`;
-      const required = ['id', 'projectId', 'title', 'purpose', 'agentTarget', 'scopeIn', 'scopeOut', 'inputs', 'deliverables', 'acceptance', 'checkpoints', 'riskLevel', 'status', 'greenlight', 'evidenceClass', 'createdAt'];
-      if (!object(row, path, required, [...required, 'reviewerTarget', 'stopConditions'])) return;
+      const required = ['id', 'projectId', 'title', 'purpose', 'agentTarget', 'scopeIn', 'scopeOut', 'inputs', 'deliverables', 'acceptance', 'checkpoints', 'reviewerTarget', 'stopConditions', 'version', 'contentSha256', 'riskLevel', 'status', 'greenlight', 'evidenceClass', 'createdAt'];
+      if (!object(row, path, required)) return;
       id(row.id, `${path}.id`); unique([row], path, recordIds); allIds.add(row.id);
       id(row.projectId, `${path}.projectId`); if (!projectById.has(row.projectId)) add(`${path}.projectId`, 'project is missing from bundle');
       string(row.title, `${path}.title`, { min: 1, max: 160 }); text(row.purpose, `${path}.purpose`); string(row.agentTarget, `${path}.agentTarget`, { min: 1, max: 120 });
       for (const key of ['scopeIn', 'scopeOut', 'inputs', 'deliverables', 'acceptance', 'checkpoints']) stringList(row[key], `${path}.${key}`, 500);
-      if (Object.hasOwn(row, 'reviewerTarget')) string(row.reviewerTarget, `${path}.reviewerTarget`, { max: 120 });
-      if (Object.hasOwn(row, 'stopConditions')) stringList(row.stopConditions, `${path}.stopConditions`, 500);
+      string(row.reviewerTarget, `${path}.reviewerTarget`, { max: 120 }); stringList(row.stopConditions, `${path}.stopConditions`, 500);
+      if (!Number.isInteger(row.version) || row.version < 1) add(`${path}.version`, 'expected a positive contract version');
+      if (typeof row.contentSha256 !== 'string' || !SHA_PATTERN.test(row.contentSha256)) add(`${path}.contentSha256`, 'expected lowercase SHA-256 hex');
+      const normalizedAgent = String(row.agentTarget).trim().toLowerCase().replace(/\s+/g, '');
+      const normalizedReviewer = String(row.reviewerTarget).trim().toLowerCase().replace(/\s+/g, '');
+      if (normalizedReviewer && normalizedAgent === normalizedReviewer) add(path, 'reviewer target must differ from agent target after case/whitespace normalization');
       enumValue(row.riskLevel, `${path}.riskLevel`, ['low', 'medium', 'high']); enumValue(row.status, `${path}.status`, contractStatuses); evidence(row.evidenceClass, `${path}.evidenceClass`); dateTime(row.createdAt, `${path}.createdAt`);
       const greenlightPath = `${path}.greenlight`;
-      if (object(row.greenlight, greenlightPath, ['required', 'status', 'actor', 'at', 'note'])) {
+      if (object(row.greenlight, greenlightPath, ['required', 'status', 'actor', 'at', 'contractVersion', 'contentSha256', 'note'])) {
         if (typeof row.greenlight.required !== 'boolean') add(`${greenlightPath}.required`, 'expected boolean');
         enumValue(row.greenlight.status, `${greenlightPath}.status`, ['not_given', 'given_local']);
-        string(row.greenlight.actor, `${greenlightPath}.actor`, { max: 120, nullable: true }); dateTime(row.greenlight.at, `${greenlightPath}.at`, true); shortText(row.greenlight.note, `${greenlightPath}.note`);
+        string(row.greenlight.actor, `${greenlightPath}.actor`, { max: 120, nullable: true }); dateTime(row.greenlight.at, `${greenlightPath}.at`, true);
+        if (row.greenlight.contractVersion !== null && (!Number.isInteger(row.greenlight.contractVersion) || row.greenlight.contractVersion < 1)) add(`${greenlightPath}.contractVersion`, 'expected null or positive integer');
+        if (row.greenlight.contentSha256 !== null && (typeof row.greenlight.contentSha256 !== 'string' || !SHA_PATTERN.test(row.greenlight.contentSha256))) add(`${greenlightPath}.contentSha256`, 'expected null or lowercase SHA-256 hex');
+        if (row.greenlight.status === 'given_local' && (row.greenlight.contractVersion !== row.version || row.greenlight.contentSha256 !== row.contentSha256)) add(greenlightPath, 'greenlight must bind the current contract version and content SHA-256');
+        shortText(row.greenlight.note, `${greenlightPath}.note`);
       }
       contractById.set(row.id, row);
     });

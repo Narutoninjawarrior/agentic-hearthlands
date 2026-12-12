@@ -4,7 +4,7 @@ A dependency-free, static browser prototype for mapping projects, capturing arti
 
 ## Run it
 
-Open `index.html` in a modern browser, or serve this folder locally with a static file server and open its URL. No package install or build step is required. The first run uses the synthetic fixture embedded as `SEED` in `app.js`; `demo-data.json` is a separately downloadable JSON fixture that mirrors it. User-created changes are stored in that browser's IndexedDB. The app does not contact a network endpoint. Run `node verify.mjs` for schema, runtime-import, linkage, boundary, seed-parity, and asset checks.
+Serve this folder only on `127.0.0.1` and open it in a modern browser; the module-based WASM intake and strict CSP need an HTTP origin. No package install or build step is required. The first run uses the synthetic v2 fixture embedded as `SEED` in `app.js`; `demo-data.json` is a separately downloadable JSON fixture that mirrors it. User-created changes are stored in that browser's IndexedDB. The app does not contact a Hearthlands API or live service. Run `node verify.mjs` for schema, runtime-import, linkage, boundary, seed-parity, and asset checks.
 
 Use **Import / Export** to exchange the versioned JSON bundle. An export can include locally held attachment bytes as Base64; bundles may therefore be larger than the index. The UI reports that choice. Browser storage is per-browser/profile and is not synced. Clearing that browser's site data removes its local copy; save an export when you need a portable backup.
 
@@ -35,18 +35,18 @@ Do not connect this prototype to server endpoints or add another authority layer
 
 ## Bundle format
 
-`schema.json` is JSON Schema Draft 2020-12. `demo-data.json` is a complete synthetic package in format `hearthlands-kael-workbench`, version `1`. It separates projects, artifacts, contracts, checkpoints, events, and optional embedded attachments. Record evidence classes are explicit and intentionally distinguish demo data, user-local inputs, and imported-but-unverified material.
+`schema.json` is JSON Schema Draft 2020-12. `demo-data.json` is a complete synthetic package in format `hearthlands-kael-workbench`, version `2`. Contracts carry a version and canonical content hash; any local greenlight is bound to both, and editing the contract invalidates it. Version-1 bundles go through an explicit migration that recomputes contract hashes and invalidates greenlights that were not bound to the migrated content. The bundle separates projects, artifacts, contracts, checkpoints, events, and optional embedded attachments. Record evidence classes distinguish demo data, user-local inputs, and imported-but-unverified material.
 
 
 ## Offline flight-check & workboard
 
 The **Flight-check board** adds a runnable, local-only review surface for a project already in this browser. Choose the project explicitly and run a local record check. It inspects project links, contract fields, artifact provenance, available user-selected file bytes, and checkpoint notes. If local bytes are present, it recomputes their SHA-256 and compares it with the saved digest; a match is only byte-integrity evidence for this browser’s current file.
 
-The check asks for an objective, in/out scope, inputs, deliverables, acceptance checks, checkpoints, an independent reviewer target, and stop conditions. New contracts collect reviewer and stop-condition fields; those fields are optional in bundle version 1 so older packages still import, and any missing values appear as flight-check gaps. A slice card can prefill a local draft contract for the selected project. Saving that draft does not approve it, dispatch an agent, or run a build.
+The check asks for an objective, in/out scope, inputs, deliverables, acceptance checks, checkpoints, a reviewer target distinct under case/whitespace normalization, and stop conditions. Version 2 requires the reviewer, stop-condition, version, and content-hash fields. A slice card can prefill a local draft contract for the selected project. Saving that draft does not approve it, dispatch an agent, or run a build.
 
 The board’s only aggregate outcomes are `PROJECT_NOT_SELECTED`, `LOCAL_INPUTS_NEEDED`, and `LOCAL_RECORDS_REVIEWABLE`. The latter means the saved records are shaped for a person to inspect; it does not mean a task is ready or authorized to execute. Identity/room authorization, execution, agent dispatch, independent review/quorum, live posture, and SSE/replay are always `NOT_RUN`.
 
-`workboard-plan.v1.json` is the canonical plan data. It records the ten prompt-derived slices as `IMPORTED_UNVERIFIED`, their dependency recommendation as `PROPOSED`, and every slice’s implementation status as `NOT_RUN`. `workboard-plan.schema.json` defines the structure and `workboard-plan.generated.js` is the checked-in browser asset generated from the JSON. Rebuild it and run the offline tests from this folder:
+`workboard-plan.v1.json` is the canonical plan data. The Grok prompt heading says “ten slices,” but its detailed list is numbered 1–12; the plan records all twelve as `IMPORTED_UNVERIFIED`, their dependency recommendation as `PROPOSED`, and every slice’s implementation status as `NOT_RUN`. A status can leave `NOT_RUN` only when a configured ledger verifier confirms the referenced receipt; no ledger is connected in this prototype. `workboard-plan.schema.json` defines the structure and `workboard-plan.generated.js` is the checked-in browser asset generated from the JSON. Rebuild it and run the offline tests from this folder:
 
 ```sh
 node compile-plan.mjs

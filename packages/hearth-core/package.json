@@ -1,0 +1,14 @@
+{
+  "name": "@hearthlands/hearth-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "build:carts": "node bin/build-carts.mjs",
+    "verify:cart": "node bin/verify-cart.mjs",
+    "serve": "node bin/serve.mjs",
+    "check": "npm test && npm run build:carts"
+  }
+}

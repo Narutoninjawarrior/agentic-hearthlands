@@ -3,13 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'">
   <meta name="theme-color" content="#f4f5f2">
   <title>Hearthlands Workbench — Local Prototype</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="bundle-validation.js"></script>
+  <script defer src="contract-integrity.js"></script>
   <script defer src="flight-check-core.js"></script>
   <script defer src="workboard-plan.generated.js"></script>
   <script defer src="app.js"></script>
+  <script type="module" src="cartridge-intake.mjs"></script>
 </head>
 <body>
   <div class="app-shell">

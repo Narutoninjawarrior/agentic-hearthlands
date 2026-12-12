@@ -1,0 +1,14 @@
+{
+  "name": "agentic-hearthlands",
+  "private": true,
+  "workspaces": ["packages/hearth-core"],
+  "scripts": {
+    "test": "npm run test:core && npm run test:kael",
+    "test:core": "npm run test --workspace @hearthlands/hearth-core",
+    "test:kael": "node --test docs/stewards/kael/*.test.mjs && node docs/stewards/kael/verify.mjs",
+    "build:carts": "npm run build:carts --workspace @hearthlands/hearth-core",
+    "serve": "npm run serve --workspace @hearthlands/hearth-core",
+    "verify:cart": "node packages/hearth-core/bin/verify-cart.mjs",
+    "check": "npm test && npm run build:carts && npm run verify:cart -- packages/hearth-core/carts/out/hearth-ember.wasm && git diff --check"
+  }
+}

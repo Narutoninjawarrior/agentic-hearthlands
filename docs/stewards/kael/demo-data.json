@@ -1,29 +1,270 @@
 {
   "format": "hearthlands-kael-workbench",
-  "version": 1,
+  "version": 2,
   "exportedAt": "2026-12-12T07:00:00.000Z",
   "evidenceClass": "LOCAL_WORKBENCH_EXPORT",
   "projects": [
-    { "id": "demo-project-rooms", "title": "Project Rooms", "summary": "Illustrative map of room-linked workspaces and shareable outputs across sprite, web, and 3D views.", "stage": "active", "tags": ["rooms", "map", "demo"], "evidenceClass": "ILLUSTRATIVE_DEMO", "createdAt": "2026-12-10T18:00:00.000Z" },
-    { "id": "demo-sprite-foundry", "title": "Sprite Foundry", "summary": "A synthetic example project for a small WASM-4-first artifact pipeline.", "stage": "idea", "tags": ["sprite", "wasm-4", "demo"], "evidenceClass": "ILLUSTRATIVE_DEMO", "createdAt": "2026-12-10T18:10:00.000Z" },
-    { "id": "demo-community-atlas", "title": "Community Atlas", "summary": "Illustrative index for profiles, groups, projects, and their explicit links.", "stage": "paused", "tags": ["community", "index", "demo"], "evidenceClass": "ILLUSTRATIVE_DEMO", "createdAt": "2026-12-10T18:20:00.000Z" }
+    {
+      "id": "demo-project-rooms",
+      "title": "Project Rooms",
+      "summary": "Illustrative map of room-linked workspaces and shareable outputs across sprite, web, and 3D views.",
+      "stage": "active",
+      "tags": [
+        "rooms",
+        "map",
+        "demo"
+      ],
+      "evidenceClass": "ILLUSTRATIVE_DEMO",
+      "createdAt": "2026-12-10T18:00:00.000Z"
+    },
+    {
+      "id": "demo-sprite-foundry",
+      "title": "Sprite Foundry",
+      "summary": "A synthetic example project for a small WASM-4-first artifact pipeline.",
+      "stage": "idea",
+      "tags": [
+        "sprite",
+        "wasm-4",
+        "demo"
+      ],
+      "evidenceClass": "ILLUSTRATIVE_DEMO",
+      "createdAt": "2026-12-10T18:10:00.000Z"
+    },
+    {
+      "id": "demo-community-atlas",
+      "title": "Community Atlas",
+      "summary": "Illustrative index for profiles, groups, projects, and their explicit links.",
+      "stage": "paused",
+      "tags": [
+        "community",
+        "index",
+        "demo"
+      ],
+      "evidenceClass": "ILLUSTRATIVE_DEMO",
+      "createdAt": "2026-12-10T18:20:00.000Z"
+    }
   ],
   "artifacts": [
-    { "id": "demo-art-map", "title": "Room-to-project map (example)", "kind": "document", "projectId": "demo-project-rooms", "summary": "Synthetic relationship sketch; no live room or user data is included.", "sourceType": "demo", "evidenceClass": "ILLUSTRATIVE_DEMO", "fileName": null, "mediaType": "text/markdown", "byteSize": 0, "sha256": null, "tags": ["map", "relationships"], "createdAt": "2026-12-11T10:00:00.000Z", "blobId": null },
-    { "id": "demo-art-contract", "title": "Agent-neutral build contract (example)", "kind": "document", "projectId": "demo-project-rooms", "summary": "Example contract with scope, outputs, acceptance checks, evidence, and an explicit greenlight gate.", "sourceType": "demo", "evidenceClass": "ILLUSTRATIVE_DEMO", "fileName": null, "mediaType": "application/json", "byteSize": 0, "sha256": null, "tags": ["contract", "greenlight"], "createdAt": "2026-12-11T10:12:00.000Z", "blobId": null },
-    { "id": "demo-art-sprite", "title": "Sprite pipeline note (example)", "kind": "code", "projectId": "demo-sprite-foundry", "summary": "Synthetic note only: assets are replaceable placeholders; no build has run.", "sourceType": "demo", "evidenceClass": "ILLUSTRATIVE_DEMO", "fileName": null, "mediaType": "text/plain", "byteSize": 0, "sha256": null, "tags": ["sprite", "build", "not-run"], "createdAt": "2026-12-11T12:00:00.000Z", "blobId": null },
-    { "id": "demo-art-scope", "title": "Room scope check (example)", "kind": "document", "projectId": "demo-community-atlas", "summary": "Illustrates a boundary decision; it is not a test result or a live API response.", "sourceType": "demo", "evidenceClass": "ILLUSTRATIVE_DEMO", "fileName": null, "mediaType": "text/markdown", "byteSize": 0, "sha256": null, "tags": ["scope", "security", "not-run"], "createdAt": "2026-12-11T14:00:00.000Z", "blobId": null }
+    {
+      "id": "demo-art-map",
+      "title": "Room-to-project map (example)",
+      "kind": "document",
+      "projectId": "demo-project-rooms",
+      "summary": "Synthetic relationship sketch; no live room or user data is included.",
+      "sourceType": "demo",
+      "evidenceClass": "ILLUSTRATIVE_DEMO",
+      "fileName": null,
+      "mediaType": "text/markdown",
+      "byteSize": 0,
+      "sha256": null,
+      "tags": [
+        "map",
+        "relationships"
+      ],
+      "createdAt": "2026-12-11T10:00:00.000Z",
+      "blobId": null
+    },
+    {
+      "id": "demo-art-contract",
+      "title": "Agent-neutral build contract (example)",
+      "kind": "document",
+      "projectId": "demo-project-rooms",
+      "summary": "Example contract with scope, outputs, acceptance checks, evidence, and an explicit greenlight gate.",
+      "sourceType": "demo",
+      "evidenceClass": "ILLUSTRATIVE_DEMO",
+      "fileName": null,
+      "mediaType": "application/json",
+      "byteSize": 0,
+      "sha256": null,
+      "tags": [
+        "contract",
+        "greenlight"
+      ],
+      "createdAt": "2026-12-11T10:12:00.000Z",
+      "blobId": null
+    },
+    {
+      "id": "demo-art-sprite",
+      "title": "Sprite pipeline note (example)",
+      "kind": "code",
+      "projectId": "demo-sprite-foundry",
+      "summary": "Synthetic note only: assets are replaceable placeholders; no build has run.",
+      "sourceType": "demo",
+      "evidenceClass": "ILLUSTRATIVE_DEMO",
+      "fileName": null,
+      "mediaType": "text/plain",
+      "byteSize": 0,
+      "sha256": null,
+      "tags": [
+        "sprite",
+        "build",
+        "not-run"
+      ],
+      "createdAt": "2026-12-11T12:00:00.000Z",
+      "blobId": null
+    },
+    {
+      "id": "demo-art-scope",
+      "title": "Room scope check (example)",
+      "kind": "document",
+      "projectId": "demo-community-atlas",
+      "summary": "Illustrates a boundary decision; it is not a test result or a live API response.",
+      "sourceType": "demo",
+      "evidenceClass": "ILLUSTRATIVE_DEMO",
+      "fileName": null,
+      "mediaType": "text/markdown",
+      "byteSize": 0,
+      "sha256": null,
+      "tags": [
+        "scope",
+        "security",
+        "not-run"
+      ],
+      "createdAt": "2026-12-11T14:00:00.000Z",
+      "blobId": null
+    }
   ],
   "contracts": [
-    { "id": "demo-contract-intake", "projectId": "demo-project-rooms", "title": "Prove local artifact intake", "purpose": "Exercise the local-only intake path and ensure the record is searchable and exportable.", "agentTarget": "Any chosen agent (example only)", "scopeIn": ["Select a file in this browser", "Store file and metadata in this browser profile", "Compute SHA-256 when supported"], "scopeOut": ["No server upload", "No room membership or identity claim", "No agent invocation"], "inputs": ["A user-selected local file"], "deliverables": ["Local artifact card", "Portable workbench JSON export"], "acceptance": ["Artifact is labeled USER_LOCAL_FILE", "File stays in IndexedDB until export or removal", "Export records exactly what it includes"], "checkpoints": ["File selected", "Hash computed", "Export reviewed"], "riskLevel": "low", "status": "ready_for_greenlight", "greenlight": { "required": true, "status": "not_given", "actor": null, "at": null, "note": "Demo contract. No greenlight has been given." }, "evidenceClass": "ILLUSTRATIVE_DEMO", "createdAt": "2026-12-11T15:00:00.000Z" },
-    { "id": "demo-contract-room-scope", "projectId": "demo-community-atlas", "title": "Resolve room scope before server integration", "purpose": "Make every project and artifact lookup carry an explicit room boundary before any backend adapter is added.", "agentTarget": "Any chosen agent (example only)", "scopeIn": ["Inventory routes and resolver paths", "Specify room-scoped reads and write checks", "Add cross-room negative tests"], "scopeOut": ["No token minting changes in this prototype", "No deployment or live probes", "No second authority layer"], "inputs": ["Grok audit findings (base d518daf; f88 claims partly unverified)"], "deliverables": ["Boundary matrix", "Targeted tests", "NOT_RUN ledger for inaccessible checks"], "acceptance": ["Room is selected explicitly, never guessed by scanning other rooms", "Mutation actor comes from authenticated principal, never the request body", "Unknown identity or room is denied by default"], "checkpoints": ["Route inventory", "Cross-room negative tests", "Independent review"], "riskLevel": "high", "status": "draft", "greenlight": { "required": true, "status": "not_given", "actor": null, "at": null, "note": "Illustrative only. No server change or approval is implied." }, "evidenceClass": "ILLUSTRATIVE_DEMO", "createdAt": "2026-12-11T16:00:00.000Z" }
+    {
+      "id": "demo-contract-intake",
+      "projectId": "demo-project-rooms",
+      "title": "Prove local artifact intake",
+      "purpose": "Exercise the local-only intake path and ensure the record is searchable and exportable.",
+      "agentTarget": "Any chosen agent (example only)",
+      "scopeIn": [
+        "Select a file in this browser",
+        "Store file and metadata in this browser profile",
+        "Compute SHA-256 when supported"
+      ],
+      "scopeOut": [
+        "No server upload",
+        "No room membership or identity claim",
+        "No agent invocation"
+      ],
+      "inputs": [
+        "A user-selected local file"
+      ],
+      "deliverables": [
+        "Local artifact card",
+        "Portable workbench JSON export"
+      ],
+      "acceptance": [
+        "Artifact is labeled USER_LOCAL_FILE",
+        "File stays in IndexedDB until export or removal",
+        "Export records exactly what it includes"
+      ],
+      "checkpoints": [
+        "File selected",
+        "Hash computed",
+        "Export reviewed"
+      ],
+      "riskLevel": "low",
+      "status": "draft",
+      "greenlight": {
+        "required": true,
+        "status": "not_given",
+        "actor": null,
+        "at": null,
+        "contractVersion": null,
+        "contentSha256": null,
+        "note": "Migrated from v1; prior local greenlight was not bound to contract content and has been invalidated."
+      },
+      "evidenceClass": "ILLUSTRATIVE_DEMO",
+      "createdAt": "2026-12-11T15:00:00.000Z",
+      "reviewerTarget": "",
+      "stopConditions": [],
+      "version": 1,
+      "contentSha256": "efc47cf4ef4cff81e405248f2b6552f941752a386e390555b056c22905b36f64"
+    },
+    {
+      "id": "demo-contract-room-scope",
+      "projectId": "demo-community-atlas",
+      "title": "Resolve room scope before server integration",
+      "purpose": "Make every project and artifact lookup carry an explicit room boundary before any backend adapter is added.",
+      "agentTarget": "Any chosen agent (example only)",
+      "scopeIn": [
+        "Inventory routes and resolver paths",
+        "Specify room-scoped reads and write checks",
+        "Add cross-room negative tests"
+      ],
+      "scopeOut": [
+        "No token minting changes in this prototype",
+        "No deployment or live probes",
+        "No second authority layer"
+      ],
+      "inputs": [
+        "Grok audit findings (base d518daf; f88 claims partly unverified)"
+      ],
+      "deliverables": [
+        "Boundary matrix",
+        "Targeted tests",
+        "NOT_RUN ledger for inaccessible checks"
+      ],
+      "acceptance": [
+        "Room is selected explicitly, never guessed by scanning other rooms",
+        "Mutation actor comes from authenticated principal, never the request body",
+        "Unknown identity or room is denied by default"
+      ],
+      "checkpoints": [
+        "Route inventory",
+        "Cross-room negative tests",
+        "Independent review"
+      ],
+      "riskLevel": "high",
+      "status": "draft",
+      "greenlight": {
+        "required": true,
+        "status": "not_given",
+        "actor": null,
+        "at": null,
+        "contractVersion": null,
+        "contentSha256": null,
+        "note": "Migrated from v1; prior local greenlight was not bound to contract content and has been invalidated."
+      },
+      "evidenceClass": "ILLUSTRATIVE_DEMO",
+      "createdAt": "2026-12-11T16:00:00.000Z",
+      "reviewerTarget": "",
+      "stopConditions": [],
+      "version": 1,
+      "contentSha256": "dcad9cb99e6eb5e2dcaa652c1b75982e65bd7fc207a7e35f254c079c5594d046"
+    }
   ],
   "checkpoints": [
-    { "id": "demo-checkpoint-local", "projectId": "demo-project-rooms", "contractId": "demo-contract-intake", "title": "Local storage boundary (example)", "status": "planned", "evidence": ["Not run; this is a synthetic checkpoint row."], "evidenceClass": "ILLUSTRATIVE_DEMO", "createdAt": "2026-12-11T17:00:00.000Z" },
-    { "id": "demo-checkpoint-auth", "projectId": "demo-community-atlas", "contractId": "demo-contract-room-scope", "title": "Authority and room-scope review (example)", "status": "planned", "evidence": ["Grok audit reports direct failures at d518daf; f88-specific files were NOT_RUN by that audit."], "evidenceClass": "ILLUSTRATIVE_DEMO", "createdAt": "2026-12-11T17:30:00.000Z" }
+    {
+      "id": "demo-checkpoint-local",
+      "projectId": "demo-project-rooms",
+      "contractId": "demo-contract-intake",
+      "title": "Local storage boundary (example)",
+      "status": "planned",
+      "evidence": [
+        "Not run; this is a synthetic checkpoint row."
+      ],
+      "evidenceClass": "ILLUSTRATIVE_DEMO",
+      "createdAt": "2026-12-11T17:00:00.000Z"
+    },
+    {
+      "id": "demo-checkpoint-auth",
+      "projectId": "demo-community-atlas",
+      "contractId": "demo-contract-room-scope",
+      "title": "Authority and room-scope review (example)",
+      "status": "planned",
+      "evidence": [
+        "Grok audit reports direct failures at d518daf; f88-specific files were NOT_RUN by that audit."
+      ],
+      "evidenceClass": "ILLUSTRATIVE_DEMO",
+      "createdAt": "2026-12-11T17:30:00.000Z"
+    }
   ],
   "events": [
-    { "id": "demo-event-seed", "type": "seeded", "entityType": "workbench", "entityId": null, "summary": "Synthetic demo dataset loaded; no live records are represented.", "evidenceClass": "ILLUSTRATIVE_DEMO", "at": "2026-12-12T07:00:00.000Z" }
+    {
+      "id": "demo-event-seed",
+      "type": "seeded",
+      "entityType": "workbench",
+      "entityId": null,
+      "summary": "Synthetic demo dataset loaded; no live records are represented.",
+      "evidenceClass": "ILLUSTRATIVE_DEMO",
+      "at": "2026-12-12T07:00:00.000Z"
+    }
   ],
   "attachments": []
 }

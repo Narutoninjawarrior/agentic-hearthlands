@@ -11,6 +11,7 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const localProject = () => ({ id: 'p:rooms', title: 'Local Room Builder', summary: 'Owner-maintained local project record.', stage: 'active', tags: ['local'], evidenceClass: 'USER_LOCAL', createdAt: '2026-12-12T00:00:00.000Z' });
 const localContract = (overrides = {}) => ({
   id: 'c:worker', projectId: 'p:rooms', title: 'Review bounded worker contract', purpose: 'Create a reviewable local contract.', agentTarget: 'Any chosen agent; no dispatch',
+  version: 1, contentSha256: 'a'.repeat(64),
   scopeIn: ['Implement static contract checks'], scopeOut: ['No live endpoints or execution'], inputs: ['Current offline plan'], deliverables: ['Code and test evidence'],
   acceptance: ['Unit tests pass'], checkpoints: ['Record command and outcome'], reviewerTarget: 'Independent reviewer to be selected by owner',
   stopConditions: ['Stop if room or identity scope is unknown'], riskLevel: 'medium', status: 'draft',
@@ -25,22 +26,22 @@ const localCheckpoint = (overrides = {}) => ({
   id: 'k:test', projectId: 'p:rooms', contractId: 'c:worker', title: 'Local verification note', status: 'recorded_local',
   evidence: ['Ran node --test; exit code 0 (local note only).'], evidenceClass: 'USER_LOCAL', createdAt: '2026-12-12T00:03:00.000Z', ...overrides
 });
-const completeBundle = () => ({ format: 'hearthlands-kael-workbench', version: 1, exportedAt: '2026-12-12T00:00:00.000Z', evidenceClass: 'LOCAL_WORKBENCH_EXPORT',
+const completeBundle = () => ({ format: 'hearthlands-kael-workbench', version: 2, exportedAt: '2026-12-12T00:00:00.000Z', evidenceClass: 'LOCAL_WORKBENCH_EXPORT',
   projects: [localProject()], artifacts: [localArtifact()], contracts: [localContract()], checkpoints: [localCheckpoint()], events: [], attachments: [] });
 
-test('plan is a ten-slice imported proposal and every implementation remains NOT_RUN', () => {
-  assert.equal(plan.slices.length, 10);
+test('plan is a 12-slice imported proposal and every implementation remains NOT_RUN', () => {
+  assert.equal(plan.slices.length, 12);
   assert.deepEqual(core.validatePlan(plan), []);
   assert.ok(plan.slices.every((slice) => slice.proposalStatus === 'PROPOSED' && slice.implementationStatus === 'NOT_RUN' && slice.evidenceClass === 'IMPORTED_UNVERIFIED'));
   assert.equal(plan.source.evidenceClass, 'IMPORTED_UNVERIFIED');
   assert.equal(plan.source.implementationStatus, 'NOT_RUN');
 });
 
-test('recommended order is dependency-safe and ends with reference suite', () => {
+test('recommended order is dependency-safe and ends with the regression/CI slice', () => {
   const positions = new Map(plan.recommendedOrder.map((id, index) => [id, index]));
   for (const slice of plan.slices) for (const dependency of slice.dependsOn) assert.ok(positions.get(dependency) < positions.get(slice.id), `${slice.id} must follow ${dependency}`);
-  assert.equal(plan.recommendedOrder[0], 'slice-08-provenance');
-  assert.equal(plan.recommendedOrder.at(-1), 'slice-10-showcase-suite');
+  assert.equal(plan.recommendedOrder[0], 'slice-01-wasm-toolkit');
+  assert.equal(plan.recommendedOrder.at(-1), 'slice-12-regression-ci');
   assert.equal(plan.preconditions[0].status, 'NOT_RUN');
 });
 
@@ -49,15 +50,21 @@ test('plan validator rejects duplicate IDs, missing dependency references, cycle
   assert.ok(core.validatePlan(duplicate).some((error) => error.includes('duplicate slice id')));
   const missing = clone(plan); missing.slices[0].dependsOn = ['slice-does-not-exist'];
   assert.ok(core.validatePlan(missing).some((error) => error.includes('unknown dependency')));
-  const cycle = clone(plan); cycle.slices.find((slice) => slice.id === 'slice-08-provenance').dependsOn = ['slice-01-wasm4-receipt'];
+  const cycle = clone(plan); cycle.slices.find((slice) => slice.id === 'slice-01-wasm-toolkit').dependsOn = ['slice-06-framing']; cycle.slices.find((slice) => slice.id === 'slice-06-framing').dependsOn = ['slice-01-wasm-toolkit'];
   assert.ok(core.validatePlan(cycle).some((error) => error.includes('dependency cycle')));
   const order = clone(plan); order.recommendedOrder = [...order.recommendedOrder].reverse();
   assert.ok(core.validatePlan(order).some((error) => error.includes('must appear earlier')));
 });
 
-test('plan validator refuses an implementation status that was upgraded without evidence', () => {
-  const changed = clone(plan); changed.slices[0].implementationStatus = 'DONE';
-  assert.ok(core.validatePlan(changed).some((error) => error.includes('implementationStatus must remain NOT_RUN')));
+test('a slice can leave NOT_RUN only with a ledger receipt that the verifier accepts', () => {
+  const changed = clone(plan); changed.slices[0].implementationStatus = 'RECEIPT_BACKED'; changed.slices[0].implementationReceiptId = 'receipt:slice-01';
+  assert.ok(core.validatePlan(changed).some((error) => error.includes('requires a verified ledger receipt')));
+  assert.ok(core.validatePlan(changed, { verifyLedgerReceipt: () => false }).some((error) => error.includes('requires a verified ledger receipt')));
+  assert.deepEqual(core.validatePlan(changed, { verifyLedgerReceipt: (id, slice) => id === 'receipt:slice-01' && slice.id === 'slice-01-wasm-toolkit' }), []);
+  assert.equal(core.resolveImplementationStatus(changed.slices[0], () => false), 'NOT_RUN');
+  assert.equal(core.resolveImplementationStatus(changed.slices[0], () => true), 'RECEIPT_BACKED');
+  const missing = clone(plan); missing.slices[0].implementationStatus = 'RECEIPT_BACKED';
+  assert.ok(core.validatePlan(missing).some((error) => error.includes('requires a ledger receipt ID')));
 });
 
 test('no project selection cannot produce an implicit project or live readiness result', () => {
@@ -99,7 +106,7 @@ test('complete local record packet is reviewable locally but never considered ex
   assert.equal(result.outcome, 'LOCAL_RECORDS_REVIEWABLE');
   assert.equal(result.checks.find((check) => check.id === 'contract-shape').state, 'PASS_LOCAL');
   assert.equal(result.checks.find((check) => check.id === 'artifact-evidence').state, 'PASS_LOCAL');
-  assert.equal(result.checks.find((check) => check.id === 'checkpoint-evidence').state, 'PASS_LOCAL');
+  assert.equal(result.checks.find((check) => check.id === 'checkpoint-evidence').state, 'SELF_RECORDED');
   assert.equal(result.checks.find((check) => check.id === 'room-authority').state, 'NOT_RUN');
   assert.equal(result.checks.find((check) => check.id === 'runtime-execution').state, 'NOT_RUN');
   assert.equal(result.checks.find((check) => check.id === 'agent-dispatch').state, 'NOT_RUN');
@@ -145,7 +152,7 @@ test('planned or explicitly NOT_RUN checkpoints do not count as completed eviden
 
 test('a local greenlight is displayed as a local record and does not change live authority state', () => {
   const bundle = completeBundle();
-  bundle.contracts[0].greenlight = { required: true, status: 'given_local', actor: 'Local browser user', at: '2026-12-12T00:10:00.000Z', note: 'Local confirmation only.' };
+  bundle.contracts[0].greenlight = { required: true, status: 'given_local', actor: 'Local browser user', at: '2026-12-12T00:10:00.000Z', contractVersion: 1, contentSha256: bundle.contracts[0].contentSha256, note: 'Local confirmation only.' };
   const result = core.projectFlightCheck(bundle, 'p:rooms', { 'a:plan': { state: 'PASS_LOCAL', evidenceClass: 'OBSERVED_LOCAL', detail: 'Digest matches.' } });
   assert.equal(result.checks.find((check) => check.id === 'local-human-gate').state, 'PASS_LOCAL');
   assert.match(result.checks.find((check) => check.id === 'local-human-gate').detail, /not authenticated approval/);
@@ -158,8 +165,8 @@ test('generated browser plan matches the canonical JSON and schema describes a c
   const schema = JSON.parse(readFileSync(resolve(root, 'workboard-plan.schema.json'), 'utf8'));
   assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
   assert.equal(schema.properties.format.const, core.PLAN_FORMAT);
-  assert.equal(schema.properties.slices.minItems, 10);
-  assert.equal(schema.properties.slices.maxItems, 10);
+  assert.equal(schema.properties.slices.minItems, 12);
+  assert.equal(schema.properties.slices.maxItems, 12);
   assert.equal(schema.$defs.source.properties.implementationStatus.const, 'NOT_RUN');
   assert.equal(schema.additionalProperties, false);
 });
