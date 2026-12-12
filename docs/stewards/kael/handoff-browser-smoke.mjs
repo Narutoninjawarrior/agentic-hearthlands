@@ -15,7 +15,7 @@ const chromiumBinary = process.env.CHROMIUM_BIN || '/usr/bin/chromium';
 if (!existsSync(chromiumBinary)) throw new Error(`Chromium executable not found: ${chromiumBinary}`);
 if (!existsSync(cartPath)) throw new Error('Build the local sample cart first with npm run build:carts.');
 const wasmBase64 = Buffer.from(await readFileAsync(cartPath)).toString('base64');
-const appFiles = new Map(['index.html', 'styles.css', 'bundle-validation.js', 'contract-integrity.js', 'flight-check-core.js', 'workboard-plan.generated.js', 'handoff-package.js', 'cartridge-intake.mjs', 'local-wasm-receipt.mjs', 'app.js', 'demo-data.json'].map((name) => [name, resolve(appRoot, name)]));
+const appFiles = new Map(['index.html', 'styles.css', 'bundle-validation.js', 'contract-integrity.js', 'flight-check-core.js', 'workboard-plan.generated.js', 'handoff-package.js', 'review-disposition.js', 'cartridge-intake.mjs', 'local-wasm-receipt.mjs', 'app.js', 'demo-data.json'].map((name) => [name, resolve(appRoot, name)]));
 appFiles.set('packages/hearth-core/src/wasm4-check.js', resolve(repoRoot, 'packages/hearth-core/src/wasm4-check.js'));
 appFiles.set('packages/hearth-core/src/binary.js', resolve(repoRoot, 'packages/hearth-core/src/binary.js'));
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8' };
@@ -202,6 +202,30 @@ async function main() {
   await waitText('.handoff-status', 'embedded-handoff.json');
   await waitText('.handoff-status', 'MATCH');
   await waitText('.handoff-status', 'PARSE_ONLY_PASS');
+
+  await click('[data-export-review-index="0"]');
+  await waitFor(async () => await cdp.evaluate('!!window.__lastDownloadBlob'), 'Offline council packet was not created.');
+  assert.match(await cdp.evaluate('window.__lastDownloadBlob.text()'), /Independent Council Review Packet/);
+  const councilPacket = await cdp.evaluate('window.__lastDownloadBlob.text()');
+  assert.match(councilPacket, new RegExp(`Package SHA-256: ${embeddedPackage.artifact.sha256 ? '[0-9a-f]{64}' : 'NOT_PROVIDED'}`));
+  assert.match(councilPacket, /Do not invoke tools, dispatch agents, publish, or make external changes/);
+  assert.match(await cdp.evaluate('window.__lastDownloadName'), /hearthlands-council-review-.*\.md$/);
+
+  await click('[data-review-handoff-index="0"]');
+  await setValue('#reviewer-identity', 'Smoke Reviewer');
+  await setValue('#review-rationale', 'Exact revision checked; retain this as a local review record only.');
+  await cdp.evaluate("(() => { const checkbox = document.querySelector('#reviewer-separation'); checkbox.checked = true; checkbox.dispatchEvent(new Event('change', { bubbles: true })); })()");
+  await click('#review-disposition-form button[type="submit"]');
+  await waitText('.review-disposition-panel', 'request-changes');
+  await waitText('.review-disposition-panel', 'Smoke Reviewer');
+  const savedLedger = await cdp.evaluate(`(async () => { const request = indexedDB.open('kael-hearthlands-workbench', 1); const db = await new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); }); const row = await new Promise((resolve, reject) => { const tx = db.transaction('state', 'readonly'); const get = tx.objectStore('state').get('local-review-dispositions-v1'); get.onsuccess = () => resolve(get.result); get.onerror = () => reject(get.error); }); db.close(); return row; })()`);
+  assert.equal(savedLedger?.format, 'hearthlands-local-review-ledger');
+  assert.equal(savedLedger?.records?.length, 1, 'The disposition is saved in its own local ledger.');
+  await cdp.send('Page.reload', { ignoreCache: true });
+  await waitFor(async () => await cdp.evaluate("document.readyState === 'complete' && !!document.querySelector('#view-root .overview-grid')"), 'Workbench did not reload after saving the reviewer disposition.', 20000);
+  await click('button[data-nav="flightcheck"]');
+  await waitFor(async () => await cdp.evaluate("document.readyState === 'complete' && document.querySelector('.review-disposition-panel')?.textContent.includes('Smoke Reviewer')"), 'Reviewer disposition did not survive a browser reload.', 20000);
+  assert.deepEqual(await cdp.evaluate('({ status: document.querySelector(".handoff-status")?.textContent.includes("embedded-handoff.json"), decision: document.querySelector(".review-record strong")?.textContent, reviewer: document.querySelector(".review-record span")?.textContent.includes("Smoke Reviewer"), importerCanRepeat: !!document.querySelector("[data-review-handoff-index=\\\"0\\\"]") })'), { status: true, decision: 'request-changes', reviewer: true, importerCanRepeat: false }, 'The exact imported package and disposition restore, and the already-disposed revision cannot be silently re-decided.');
 
   const missingBlobId = `blob:smoke-missing-${Date.now()}`;
   const missingBlobResult = await cdp.evaluate(`(async () => {

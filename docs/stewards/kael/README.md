@@ -50,7 +50,11 @@ After selecting the project and linked `.wasm` artifact and running the local ch
 
 **Import handoff JSON** validates the package shape and project/artifact associations. With embedded bytes, it recomputes byte size/SHA-256 and asks the shared receipt verifier to recompute the parse-only receipt. Without embedded bytes, it records `IMPORTED_UNVERIFIED` / `NOT_RUN` and offers a separate matching `.wasm` file selection. A digest match or receipt recheck does not authenticate the report, project identity, room access, author, reviewer, or any other claim in the package. Report authenticity, identity/room authorization, runtime execution, agent dispatch, independent review, live posture, and events remain `NOT_RUN`.
 
-**Source map:** the board and handoff controls are rendered in `app.js`; project, contract, artifact, and result records come from the existing local manifest/IndexedDB blob store; `cartridge-intake.mjs` exposes the shared receipt-shape validator and exact-byte verifier from `local-wasm-receipt.mjs`; `handoff-package.js` creates, validates, and rechecks the v1 package; `flightcheck-handoff.schema.json` defines its closed package contract; `handoff-package.test.mjs` covers import/export logic; `verify.mjs` checks schema alignment, local-only wiring, and missing-blob behavior. There are no service routes or network integrations added.
+The latest incoming package is checkpointed separately in this browser's IndexedDB and restored after reload. A new `hearthlands-local-review-disposition` record is stored in a separate local ledger; importing a package cannot create or escalate that record. Each disposition binds the canonical package JSON SHA-256, artifact ID/size/SHA-256, and one included contract's ID/version/content SHA-256, plus a reviewer name, decision, rationale, and timestamp. `request-changes` and `block` can be recorded against the exact revision; `greenlight_local` additionally requires this browser to recheck matching artifact size and SHA-256. A new package or contract revision has a new package digest and does not inherit the old disposition.
+
+The reviewer-separation checkbox and entered identity are **self-attested**, not authenticated; this browser cannot prove that the reviewer is a different human from the importer or maker. These dispositions are not included in imported packages, do not authenticate report authorship, and do not authorize dispatch, execution, sharing, publication, or any server action. They are not the workboard's independent review/quorum or implementation receipts; all twelve implementation statuses remain `NOT_RUN`.
+
+**Source map:** the board and handoff controls are rendered in `app.js`; project, contract, artifact, and result records come from the existing local manifest/IndexedDB blob store; `cartridge-intake.mjs` exposes the shared receipt-shape validator and exact-byte verifier from `local-wasm-receipt.mjs`; `handoff-package.js` creates, validates, and rechecks the v1 package; `review-disposition.js` hashes canonical package JSON and validates the separate disposition record; `flightcheck-handoff.schema.json` defines the closed package contract; `handoff-package.test.mjs` and `review-disposition.test.mjs` cover the local handoff and reviewer state; `verify.mjs` checks schema alignment, local-only wiring, and missing-blob behavior. There are no service routes or network integrations added.
 
 The check asks for an objective, in/out scope, inputs, deliverables, acceptance checks, checkpoints, a reviewer target distinct under case/whitespace normalization, and stop conditions. Version 2 requires the reviewer, stop-condition, version, and content-hash fields. A slice card can prefill a local draft contract for the selected project. Saving that draft does not approve it, dispatch an agent, or run a build.
 
@@ -62,6 +66,7 @@ The board’s only aggregate outcomes are `PROJECT_NOT_SELECTED`, `LOCAL_INPUTS_
 node compile-plan.mjs
 node --test flight-check.test.mjs
 node --test handoff-package.test.mjs
+node --test review-disposition.test.mjs
 node verify.mjs
 ```
 
