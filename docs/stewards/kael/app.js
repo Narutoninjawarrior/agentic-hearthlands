@@ -1,0 +1,517 @@
+(() => {
+  'use strict';
+
+  const DB_NAME = 'kael-hearthlands-workbench';
+  const DB_VERSION = 1;
+  const STATE_KEY = 'manifest-v1';
+  const MAX_FILE_BYTES = 3 * 1024 * 1024;
+  const MAX_BUNDLE_BYTES = 16 * 1024 * 1024;
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const root = $('#view-root');
+  const dialog = $('#workbench-dialog');
+  const dialogBody = $('#dialog-body');
+  const fallbackBlobs = new Map();
+  let db = null;
+  let currentView = 'overview';
+  let query = '';
+  let checkpointFilter = 'all';
+  let manifest = null;
+  let noticeDismissed = false;
+  let dialogCleanup = null;
+
+  const now = () => new Date().toISOString();
+  const makeId = (prefix) => `${prefix}:${globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`}`;
+  const clone = (value) => JSON.parse(JSON.stringify(value));
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const humanDate = (value) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? 'Unknown date' : new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(date); };
+  const shortDate = (value) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(date); };
+  const labelFor = (value) => String(value ?? '').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const bytesLabel = (bytes) => bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  const byId = (collection, id) => manifest?.[collection]?.find((row) => row.id === id);
+  const evidenceClass = (row) => row?.evidenceClass ?? 'IMPORTED_UNVERIFIED';
+  const isDemo = (row) => evidenceClass(row) === 'ILLUSTRATIVE_DEMO';
+  const safeFilename = (name) => String(name || 'artifact').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 180);
+
+  const SEED = {
+    format: 'hearthlands-kael-workbench', version: 1, exportedAt: '2026-12-12T07:00:00.000Z', evidenceClass: 'LOCAL_WORKBENCH_EXPORT',
+    projects: [
+      { id: 'demo-project-rooms', title: 'Project Rooms', summary: 'Illustrative map of room-linked workspaces and shareable outputs across sprite, web, and 3D views.', stage: 'active', tags: ['rooms', 'map', 'demo'], evidenceClass: 'ILLUSTRATIVE_DEMO', createdAt: '2026-12-10T18:00:00.000Z' },
+      { id: 'demo-sprite-foundry', title: 'Sprite Foundry', summary: 'A synthetic example project for a small WASM-4-first artifact pipeline.', stage: 'idea', tags: ['sprite', 'wasm-4', 'demo'], evidenceClass: 'ILLUSTRATIVE_DEMO', createdAt: '2026-12-10T18:10:00.000Z' },
+      { id: 'demo-community-atlas', title: 'Community Atlas', summary: 'Illustrative index for profiles, groups, projects, and their explicit links.', stage: 'paused', tags: ['community', 'index', 'demo'], evidenceClass: 'ILLUSTRATIVE_DEMO', createdAt: '2026-12-10T18:20:00.000Z' }
+    ],
+    artifacts: [
+      { id: 'demo-art-map', title: 'Room-to-project map (example)', kind: 'document', projectId: 'demo-project-rooms', summary: 'Synthetic relationship sketch; no live room or user data is included.', sourceType: 'demo', evidenceClass: 'ILLUSTRATIVE_DEMO', fileName: null, mediaType: 'text/markdown', byteSize: 0, sha256: null, tags: ['map', 'relationships'], createdAt: '2026-12-11T10:00:00.000Z', blobId: null },
+      { id: 'demo-art-contract', title: 'Agent-neutral build contract (example)', kind: 'document', projectId: 'demo-project-rooms', summary: 'Example contract with scope, outputs, acceptance checks, evidence, and an explicit greenlight gate.', sourceType: 'demo', evidenceClass: 'ILLUSTRATIVE_DEMO', fileName: null, mediaType: 'application/json', byteSize: 0, sha256: null, tags: ['contract', 'greenlight'], createdAt: '2026-12-11T10:12:00.000Z', blobId: null },
+      { id: 'demo-art-sprite', title: 'Sprite pipeline note (example)', kind: 'code', projectId: 'demo-sprite-foundry', summary: 'Synthetic note only: assets are replaceable placeholders; no build has run.', sourceType: 'demo', evidenceClass: 'ILLUSTRATIVE_DEMO', fileName: null, mediaType: 'text/plain', byteSize: 0, sha256: null, tags: ['sprite', 'build', 'not-run'], createdAt: '2026-12-11T12:00:00.000Z', blobId: null },
+      { id: 'demo-art-scope', title: 'Room scope check (example)', kind: 'document', projectId: 'demo-community-atlas', summary: 'Illustrates a boundary decision; it is not a test result or a live API response.', sourceType: 'demo', evidenceClass: 'ILLUSTRATIVE_DEMO', fileName: null, mediaType: 'text/markdown', byteSize: 0, sha256: null, tags: ['scope', 'security', 'not-run'], createdAt: '2026-12-11T14:00:00.000Z', blobId: null }
+    ],
+    contracts: [
+      { id: 'demo-contract-intake', projectId: 'demo-project-rooms', title: 'Prove local artifact intake', purpose: 'Exercise the local-only intake path and ensure the record is searchable and exportable.', agentTarget: 'Any chosen agent (example only)', scopeIn: ['Select a file in this browser', 'Store file and metadata in this browser profile', 'Compute SHA-256 when supported'], scopeOut: ['No server upload', 'No room membership or identity claim', 'No agent invocation'], inputs: ['A user-selected local file'], deliverables: ['Local artifact card', 'Portable workbench JSON export'], acceptance: ['Artifact is labeled USER_LOCAL_FILE', 'File stays in IndexedDB until export or removal', 'Export records exactly what it includes'], checkpoints: ['File selected', 'Hash computed', 'Export reviewed'], riskLevel: 'low', status: 'ready_for_greenlight', greenlight: { required: true, status: 'not_given', actor: null, at: null, note: 'Demo contract. No greenlight has been given.' }, evidenceClass: 'ILLUSTRATIVE_DEMO', createdAt: '2026-12-11T15:00:00.000Z' },
+      { id: 'demo-contract-room-scope', projectId: 'demo-community-atlas', title: 'Resolve room scope before server integration', purpose: 'Make every project and artifact lookup carry an explicit room boundary before any backend adapter is added.', agentTarget: 'Any chosen agent (example only)', scopeIn: ['Inventory routes and resolver paths', 'Specify room-scoped reads and write checks', 'Add cross-room negative tests'], scopeOut: ['No token minting changes in this prototype', 'No deployment or live probes', 'No second authority layer'], inputs: ['Grok audit findings (base d518daf; f88 claims partly unverified)'], deliverables: ['Boundary matrix', 'Targeted tests', 'NOT_RUN ledger for inaccessible checks'], acceptance: ['Room is selected explicitly, never guessed by scanning other rooms', 'Mutation actor comes from authenticated principal, never the request body', 'Unknown identity or room is denied by default'], checkpoints: ['Route inventory', 'Cross-room negative tests', 'Independent review'], riskLevel: 'high', status: 'draft', greenlight: { required: true, status: 'not_given', actor: null, at: null, note: 'Illustrative only. No server change or approval is implied.' }, evidenceClass: 'ILLUSTRATIVE_DEMO', createdAt: '2026-12-11T16:00:00.000Z' }
+    ],
+    checkpoints: [
+      { id: 'demo-checkpoint-local', projectId: 'demo-project-rooms', contractId: 'demo-contract-intake', title: 'Local storage boundary (example)', status: 'planned', evidence: ['Not run; this is a synthetic checkpoint row.'], evidenceClass: 'ILLUSTRATIVE_DEMO', createdAt: '2026-12-11T17:00:00.000Z' },
+      { id: 'demo-checkpoint-auth', projectId: 'demo-community-atlas', contractId: 'demo-contract-room-scope', title: 'Authority and room-scope review (example)', status: 'planned', evidence: ['Grok audit reports direct failures at d518daf; f88-specific files were NOT_RUN by that audit.'], evidenceClass: 'ILLUSTRATIVE_DEMO', createdAt: '2026-12-11T17:30:00.000Z' }
+    ],
+    events: [{ id: 'demo-event-seed', type: 'seeded', entityType: 'workbench', entityId: null, summary: 'Synthetic demo dataset loaded; no live records are represented.', evidenceClass: 'ILLUSTRATIVE_DEMO', at: '2026-12-12T07:00:00.000Z' }], attachments: []
+  };
+
+  function openDatabase() {
+    return new Promise((resolve) => {
+      if (!('indexedDB' in window)) return resolve(null);
+      try {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains('state')) database.createObjectStore('state');
+          if (!database.objectStoreNames.contains('blobs')) database.createObjectStore('blobs');
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => resolve(null);
+        request.onblocked = () => resolve(null);
+      } catch { resolve(null); }
+    });
+  }
+
+  function storeRequest(storeName, mode, method, key, value) {
+    return new Promise((resolve, reject) => {
+      if (!db) return reject(new Error('IndexedDB is unavailable'));
+      try {
+        const transaction = db.transaction(storeName, mode);
+        const store = transaction.objectStore(storeName);
+        const request = method === 'get' ? store.get(key) : method === 'getAll' ? store.getAll() : method === 'delete' ? store.delete(key) : store.put(value, key);
+        let result;
+        request.onsuccess = () => { result = request.result; };
+        request.onerror = () => reject(request.error || new Error('IndexedDB request failed'));
+        transaction.oncomplete = () => resolve(result);
+        transaction.onerror = () => reject(transaction.error || new Error('IndexedDB transaction failed'));
+        transaction.onabort = () => reject(transaction.error || new Error('IndexedDB transaction aborted'));
+      } catch (error) { reject(error); }
+    });
+  }
+
+  async function loadManifest() {
+    if (db) {
+      try { const saved = await storeRequest('state', 'readonly', 'get', STATE_KEY); if (saved) return saved; } catch { /* fall through to the local-only fallback */ }
+    }
+    try { const saved = localStorage.getItem(`${DB_NAME}:${STATE_KEY}`); if (saved) return JSON.parse(saved); } catch { /* ignore corrupt or disabled storage and seed a fresh workbench */ }
+    return null;
+  }
+
+  async function saveManifest() {
+    manifest.exportedAt = now();
+    if (db) {
+      try { await storeRequest('state', 'readwrite', 'put', STATE_KEY, manifest); return true; }
+      catch (error) { toast(`Local save failed: ${error.message}`, true); return false; }
+    }
+    try { localStorage.setItem(`${DB_NAME}:${STATE_KEY}`, JSON.stringify(manifest)); return true; }
+    catch (error) { toast(`Browser storage is unavailable or full: ${error.message}`, true); return false; }
+  }
+
+  async function putBlob(blobId, blob) {
+    fallbackBlobs.set(blobId, blob);
+    if (db) await storeRequest('blobs', 'readwrite', 'put', blobId, blob);
+  }
+  async function getBlob(blobId) {
+    if (db) { try { const blob = await storeRequest('blobs', 'readonly', 'get', blobId); if (blob) return blob; } catch { /* try in-memory fallback */ } }
+    return fallbackBlobs.get(blobId) ?? null;
+  }
+  async function deleteBlob(blobId) {
+    fallbackBlobs.delete(blobId);
+    if (db) { try { await storeRequest('blobs', 'readwrite', 'delete', blobId); } catch { /* ignored after local record deletion */ } }
+  }
+
+  async function persistMutation(previousManifest, rollbackBlobIds = []) {
+    if (await saveManifest()) return true;
+    manifest = previousManifest;
+    for (const blobId of rollbackBlobIds) await deleteBlob(blobId);
+    closeDialog();
+    render();
+    return false;
+  }
+
+  function toast(message, warning = false) {
+    const region = $('#toast-region');
+    if (!region) return;
+    const node = document.createElement('div');
+    node.className = `toast${warning ? ' warn' : ''}`;
+    node.textContent = message;
+    region.append(node);
+    setTimeout(() => node.remove(), 4200);
+  }
+
+  function addEvent(type, entityType, entityId, summary, evidence = 'USER_LOCAL') {
+    manifest.events.unshift({ id: makeId('event'), type, entityType, entityId: entityId ?? null, summary: String(summary).slice(0, 500), evidenceClass: evidence, at: now() });
+    if (manifest.events.length > 400) manifest.events.length = 400;
+  }
+
+  function projectName(projectId) { return byId('projects', projectId)?.title ?? 'Unassigned project'; }
+  function evidencePill(row) {
+    const kind = evidenceClass(row);
+    const klass = kind === 'ILLUSTRATIVE_DEMO' ? 'demo' : kind === 'USER_LOCAL' || kind === 'USER_LOCAL_FILE' ? 'local' : 'imported';
+    const text = kind === 'ILLUSTRATIVE_DEMO' ? 'DEMO · SYNTHETIC' : kind === 'USER_LOCAL_FILE' ? 'LOCAL FILE' : kind === 'USER_LOCAL' ? 'LOCAL NOTE' : 'IMPORTED · UNVERIFIED';
+    return `<span class="evidence-pill ${klass}">${text}</span>`;
+  }
+  function statusPill(status) { return `<span class="status-pill ${escapeHtml(status)}">${escapeHtml(labelFor(status))}</span>`; }
+  function tagMarkup(tags = []) { return `<div class="tag-row">${tags.slice(0, 5).map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join('')}</div>`; }
+  function matching(row, fields) {
+    if (!query.trim()) return true;
+    const haystack = fields.map((key) => row[key]).flat().filter(Boolean).join(' ').toLowerCase();
+    return haystack.includes(query.trim().toLowerCase());
+  }
+  function setView(view) {
+    currentView = view;
+    document.querySelectorAll('[data-nav]').forEach((button) => button.classList.toggle('active', button.dataset.nav === view));
+    $('#current-view-label').textContent = ({ overview: 'Overview', projects: 'Project map', artifacts: 'Artifacts', contracts: 'Build contracts', checkpoints: 'Evidence & checkpoints' })[view] ?? 'Overview';
+    render();
+  }
+
+  function pageHeading(kicker, title, description, actions = '') {
+    return `<div class="page-heading"><div><p class="eyebrow">${escapeHtml(kicker)}</p><h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p></div>${actions ? `<div class="heading-actions">${actions}</div>` : ''}</div>`;
+  }
+  function emptyState(title, copy, action = '') { return `<div class="empty-state"><strong>${escapeHtml(title)}</strong><p>${escapeHtml(copy)}</p>${action}</div>`; }
+
+  function projectCard(project, compact = false) {
+    const artifacts = manifest.artifacts.filter((row) => row.projectId === project.id).length;
+    const contracts = manifest.contracts.filter((row) => row.projectId === project.id).length;
+    return `<article class="work-card" data-open-project="${escapeHtml(project.id)}"><div class="card-top"><span class="card-icon">▦</span>${evidencePill(project)}</div><h2 class="card-title">${escapeHtml(project.title)}</h2><p class="card-copy">${escapeHtml(project.summary)}</p>${tagMarkup(project.tags ?? [])}<div class="card-footer"><span>${artifacts} artifacts · ${contracts} contracts</span><button type="button" data-open-project="${escapeHtml(project.id)}">Open map →</button></div></article>`;
+  }
+
+  function artifactCard(artifact) {
+    const project = projectName(artifact.projectId);
+    const bytes = artifact.byteSize ? bytesLabel(artifact.byteSize) : 'Example record';
+    const fileStatus = artifact.blobId ? escapeHtml(artifact.fileName || 'Local file') : (artifact.fileName ? 'File bytes not in this browser' : 'No binary attached');
+    return `<article class="work-card"><div class="card-top"><span class="card-icon">${artifact.kind === 'image' ? '▧' : artifact.kind === 'model' ? '◈' : artifact.kind === 'code' ? '</>' : '◇'}</span>${evidencePill(artifact)}</div><h2 class="card-title">${escapeHtml(artifact.title)}</h2><p class="card-copy">${escapeHtml(artifact.summary || 'No description provided.')}</p>${tagMarkup(artifact.tags ?? [])}<div class="card-footer"><span title="${escapeHtml(fileStatus)}">${escapeHtml(project)} · ${escapeHtml(bytes)}</span>${artifact.blobId ? `<button type="button" data-download-artifact="${escapeHtml(artifact.id)}">Download</button>` : '<span>Index only</span>'}</div><div class="card-footer"><span>${escapeHtml(artifact.kind)} · ${escapeHtml(shortDate(artifact.createdAt))}</span>${artifact.blobId ? `<button class="danger-button" type="button" data-delete-artifact="${escapeHtml(artifact.id)}">Remove</button>` : ''}</div></article>`;
+  }
+
+  function contractCard(contract) {
+    const project = projectName(contract.projectId);
+    const gl = contract.greenlight?.status === 'given_local';
+    const button = !isDemo(contract) && !gl && contract.greenlight?.required ? `<button class="greenlight-button" type="button" data-greenlight="${escapeHtml(contract.id)}">Greenlight locally</button>` : `<span class="greenlight-state${gl ? ' given' : ''}">${gl ? 'LOCAL GREENLIGHT' : 'GREENLIGHT NEEDED'}</span>`;
+    return `<article class="work-card contract-card"><div class="card-top"><span class="card-icon">▤</span>${evidencePill(contract)}</div><button class="detail-link card-title" type="button" data-contract-detail="${escapeHtml(contract.id)}">${escapeHtml(contract.title)}</button><p class="card-copy">${escapeHtml(contract.purpose)}</p><div class="contract-meta"><div><span>PROJECT</span><strong>${escapeHtml(project)}</strong></div><div><span>AGENT TARGET</span><strong>${escapeHtml(contract.agentTarget)}</strong></div></div><div class="card-top">${statusPill(contract.status)}<span class="tag">${escapeHtml(contract.riskLevel)} risk</span></div><div class="greenlight-row"><span class="greenlight-label">Human gate · local state only</span>${button}</div></article>`;
+  }
+
+  function activityList() {
+    const events = manifest.events.slice(0, 5);
+    if (!events.length) return emptyState('No events yet', 'Local activity will appear here as you create records.');
+    return events.map((event) => `<div class="activity-row"><span class="activity-symbol">${event.type === 'greenlit_local' ? '✓' : event.type === 'file_added' ? '◇' : '·'}</span><div><p>${escapeHtml(event.summary)}</p><small>${evidencePill(event)} <span>${escapeHtml(shortDate(event.at))}</span></small></div></div>`).join('');
+  }
+
+  function renderOverview() {
+    const projects = manifest.projects.slice(0, 4);
+    const openContracts = manifest.contracts.filter((contract) => !['complete_local'].includes(contract.status)).length;
+    return `${pageHeading('KAEL WORKBENCH · LOCAL ONLY', 'A clear path from idea to evidence', 'A portable planning and intake surface for chosen agents. Demo rows are synthetic; user files and approvals stay in this browser.', '<button class="button button-outline" data-nav="projects" type="button">View project map</button>')}
+      <div class="metric-grid"><div class="metric-card"><div class="metric-label">PROJECTS INDEXED</div><div class="metric-value">${manifest.projects.length}</div><div class="metric-hint">includes labeled demo records</div></div><div class="metric-card"><div class="metric-label">ARTIFACT CARDS</div><div class="metric-value">${manifest.artifacts.length}</div><div class="metric-hint">index count · not server uploads</div></div><div class="metric-card"><div class="metric-label">OPEN CONTRACTS</div><div class="metric-value">${openContracts}</div><div class="metric-hint">greenlight is explicit and local</div></div><div class="metric-card"><div class="metric-label">CHECKPOINTS</div><div class="metric-value">${manifest.checkpoints.length}</div><div class="metric-hint">notes are not verified test results</div></div></div>
+      <div class="overview-grid"><section class="panel"><div class="panel-head"><h2>Project map</h2><button class="link-button" data-nav="projects" type="button">Open index →</button></div><div class="project-list">${projects.map((project) => `<div class="project-row" data-open-project="${escapeHtml(project.id)}"><span class="project-mark">▦</span><div><h3>${escapeHtml(project.title)} ${isDemo(project) ? '<span class="evidence-pill demo">DEMO</span>' : ''}</h3><p>${escapeHtml(project.summary)}</p></div><div class="project-meta">${manifest.artifacts.filter((a) => a.projectId === project.id).length} items<br>${statusPill(project.stage)}</div></div>`).join('') || emptyState('No projects yet', 'Add a project to create the first local map.', '<button class="button button-primary" data-action="new-project" type="button">Add project</button>')}</div></section><section class="panel"><div class="panel-head"><h2>Recent workbench events</h2><span class="subtle">local journal · unverified</span></div><div class="activity-list">${activityList()}</div></section></div>
+      <section class="workflow-strip"><div><h2>The handoff path</h2><p>Plan the work, get a human greenlight, then preserve a checkpoint trail.</p></div><div class="workflow-steps"><span class="workflow-step">Project</span><span class="workflow-arrow">→</span><span class="workflow-step">Artifact</span><span class="workflow-arrow">→</span><span class="workflow-step">Contract</span><span class="workflow-arrow">→</span><span class="workflow-step">Greenlight</span><span class="workflow-arrow">→</span><span class="workflow-step">Evidence</span></div></section>`;
+  }
+
+  function renderProjects() {
+    const rows = manifest.projects.filter((row) => matching(row, ['title', 'summary', 'tags', 'stage']));
+    return `${pageHeading(`INDEX · ${manifest.projects.length} · LOCAL RECORDS`, 'Project map', 'Projects are user-maintained index entries. Room membership, visibility, and live service state are not fetched here.', '<button class="button button-primary" data-action="new-project" type="button">＋ Add project</button>')}<div class="section-toolbar"><div class="filter-row"><span class="filter-chip active">${rows.length} matching projects</span><span class="filter-chip">Explicit links · no room fallback</span></div></div><div class="card-grid">${rows.map((project) => projectCard(project)).join('') || emptyState('No matching projects', 'Try another search or add a new project.', '<button class="button button-primary" data-action="new-project" type="button">Add project</button>')}</div>`;
+  }
+
+  function renderArtifacts() {
+    const rows = manifest.artifacts.filter((row) => matching(row, ['title', 'summary', 'tags', 'kind', 'fileName']));
+      return `${pageHeading('INTAKE · LOCAL FILES ONLY', 'Artifacts', 'Search the index, associate a file with a project, and keep its evidence label attached. Intake never uploads to a server.', '<button class="button button-primary" id="choose-artifact" type="button">＋ Add local file</button>')}<input id="artifact-file-input" type="file" hidden><div class="dropzone" id="artifact-dropzone"><div class="dropzone-icon">⇧</div><strong>Drop a file here or choose one from this browser</strong><p>One file at a time · up to 3 MB · saved only in this browser profile</p><button class="button button-quiet" id="choose-artifact-secondary" type="button">Choose file</button><div class="file-limit">SHA-256 is computed locally when Web Crypto is available. No file leaves this device through this app.</div></div><div class="section-toolbar" style="margin-top:17px"><div class="filter-row"><span class="filter-chip active">${rows.length} artifacts</span><span class="filter-chip">${manifest.artifacts.filter((a) => a.blobId).length} local file bytes available</span></div></div><div class="card-grid">${rows.map(artifactCard).join('') || emptyState('No matching artifacts', 'Add a local file or clear the search. The demo cards remain explicitly labeled.')}</div>`;
+  }
+
+  function renderContracts() {
+    const rows = manifest.contracts.filter((row) => matching(row, ['title', 'purpose', 'agentTarget', 'scopeIn', 'scopeOut', 'acceptance']));
+    return `${pageHeading('BUILD CONTRACTS · AGENT-AGNOSTIC', 'A clear contract before anyone builds', 'Every contract says what is in and out of scope, what counts as done, and whether a human has greenlit work. This browser does not dispatch agents.', '<button class="button button-primary" data-action="new-contract" type="button">＋ Draft contract</button>')}<div class="section-toolbar"><div class="filter-row"><span class="filter-chip active">${rows.length} contracts</span><span class="filter-chip">Any chosen agent · no provider lock-in</span><span class="filter-chip">Greenlight required by default</span></div></div><div class="card-grid">${rows.map(contractCard).join('') || emptyState('No contracts match', 'Draft a contract with a clear objective, boundary, outputs, and acceptance checks.', '<button class="button button-primary" data-action="new-contract" type="button">Draft contract</button>')}</div>`;
+  }
+
+  function renderCheckpoints() {
+    const rows = manifest.checkpoints.filter((row) => matching(row, ['title', 'evidence']) && (checkpointFilter === 'all' || row.status === checkpointFilter));
+    const filters = `<button class="filter-chip ${checkpointFilter === 'all' ? 'active' : ''}" data-checkpoint-filter="all" type="button">All</button><button class="filter-chip ${checkpointFilter === 'planned' ? 'active' : ''}" data-checkpoint-filter="planned" type="button">Planned</button><button class="filter-chip ${checkpointFilter === 'recorded_local' ? 'active' : ''}" data-checkpoint-filter="recorded_local" type="button">Recorded locally</button>`;
+    return `${pageHeading('EVIDENCE · CHECKPOINTS', 'Leave a truthful trail', 'Checkpoint notes are manually entered local records. They do not prove a command ran or that another person reviewed it.', '<button class="button button-primary" data-action="new-checkpoint" type="button">＋ Add checkpoint</button>')}<div class="section-toolbar"><div class="filter-row">${filters}</div><span class="footnote">Use “NOT_RUN” when a check was not exercised.</span></div><div class="evidence-list">${rows.map((row, index) => `<article class="evidence-row"><span class="evidence-number">${String(index + 1).padStart(2, '0')}</span><div><h3>${escapeHtml(row.title)} ${evidencePill(row)}</h3><p>${escapeHtml(projectName(row.projectId))} · ${row.contractId ? escapeHtml(byId('contracts', row.contractId)?.title ?? 'Unlinked contract') : 'No linked contract'} · ${escapeHtml(row.evidence.join(' · ') || 'No note recorded')}</p></div><div>${statusPill(row.status)}<small class="footnote">${escapeHtml(shortDate(row.createdAt))}</small>${row.status === 'planned' && !isDemo(row) ? `<button type="button" class="link-button" data-record-checkpoint="${escapeHtml(row.id)}">Mark note recorded</button>` : ''}</div></article>`).join('') || emptyState('No checkpoints found', 'Add a planned checkpoint or record a local note after completing a step.')}</div>`;
+  }
+
+  function render() {
+    if (!manifest) return;
+    $('#nav-project-count').textContent = String(manifest.projects.length);
+    $('#nav-artifact-count').textContent = String(manifest.artifacts.length);
+    $('#nav-contract-count').textContent = String(manifest.contracts.length);
+    root.setAttribute('aria-busy', 'false');
+    root.innerHTML = ({ overview: renderOverview, projects: renderProjects, artifacts: renderArtifacts, contracts: renderContracts, checkpoints: renderCheckpoints })[currentView]();
+  }
+
+  function openDialog(title, content, eyebrow = 'LOCAL WORKBENCH') {
+    if (dialogCleanup) dialogCleanup();
+    $('#dialog-title').textContent = title;
+    $('#dialog-eyebrow').textContent = eyebrow;
+    dialogBody.innerHTML = content;
+    if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+    return dialogBody;
+  }
+  function closeDialog() {
+    if (dialogCleanup) { dialogCleanup(); dialogCleanup = null; }
+    if (dialog.open && typeof dialog.close === 'function') dialog.close(); else dialog.removeAttribute('open');
+  }
+  function listField(name, label, placeholder, value = '', full = true) {
+    return `<div class="field${full ? ' full' : ''}"><label for="${name}">${label}</label><textarea id="${name}" name="${name}" placeholder="${escapeHtml(placeholder)}">${escapeHtml(value)}</textarea><span class="field-hint">One item per line. Keep scope concrete and reviewable.</span></div>`;
+  }
+  function projectSelect(id = 'projectId', label = 'Project') {
+    return `<div class="field"><label for="${id}">${label}</label><select id="${id}" name="${id}" required><option value="">Choose a project</option>${manifest.projects.map((project) => `<option value="${escapeHtml(project.id)}">${escapeHtml(project.title)}</option>`).join('')}</select></div>`;
+  }
+
+  function openProjectForm() {
+    const body = openDialog('Add a project to the local map', `<p class="dialog-callout">This is a local index entry. It does not create a room, set access, or publish anything.</p><form id="project-form"><div class="form-grid"><div class="field full"><label for="project-title">Project name</label><input id="project-title" name="title" maxlength="120" required placeholder="A practical, specific name"></div><div class="field full"><label for="project-summary">Purpose / context</label><textarea id="project-summary" name="summary" maxlength="10000" placeholder="What is this project for? What is known or still unknown?"></textarea></div><div class="field"><label for="project-stage">Stage</label><select id="project-stage" name="stage"><option value="idea">Idea</option><option value="active">Active</option><option value="paused">Paused</option><option value="complete">Complete</option></select></div><div class="field"><label for="project-tags">Tags</label><input id="project-tags" name="tags" maxlength="250" placeholder="rooms, sprite, research"></div><div class="field full"><label class="local-check"><input name="localOnly" type="checkbox" checked required><span>I understand this project entry stays in this browser until I export it.</span></label></div></div><div class="dialog-actions"><button class="button button-quiet" type="button" data-action="cancel-dialog">Cancel</button><button class="button button-primary" type="submit">Save locally</button></div></form>`);
+    $('#project-form', body).addEventListener('submit', async (event) => {
+      event.preventDefault(); const form = new FormData(event.currentTarget); const title = String(form.get('title') || '').trim();
+      if (!title) return;
+      const before = clone(manifest);
+      const project = { id: makeId('project'), title, summary: String(form.get('summary') || '').trim().slice(0, 10000), stage: String(form.get('stage') || 'idea'), tags: String(form.get('tags') || '').split(',').map((tag) => tag.trim().slice(0, 48)).filter(Boolean).slice(0, 40), evidenceClass: 'USER_LOCAL', createdAt: now() };
+      manifest.projects.unshift(project); addEvent('created', 'project', project.id, `Created local project index entry: ${project.title}.`); if (!await persistMutation(before)) return; closeDialog(); setView('projects'); toast('Project added to this browser’s local index.');
+    });
+  }
+
+  function openContractForm() {
+    if (!manifest.projects.length) { toast('Add a project before drafting a contract.', true); openProjectForm(); return; }
+    const body = openDialog('Draft a build contract', `<p class="dialog-callout">A saved draft is not a greenlight and does not dispatch an agent. Choose an agent later; the target stays provider-neutral.</p><form id="contract-form"><div class="form-grid"><div class="field full"><label for="contract-title">Outcome to deliver</label><input id="contract-title" name="title" maxlength="160" required placeholder="One concrete, reviewable outcome"></div>${projectSelect()}<div class="field"><label for="agent-target">Agent target</label><input id="agent-target" name="agentTarget" maxlength="120" value="Any chosen agent" required></div><div class="field"><label for="risk-level">Risk</label><select id="risk-level" name="riskLevel"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div><div class="field full"><label for="contract-purpose">Purpose / objective</label><textarea id="contract-purpose" name="purpose" maxlength="10000" required placeholder="What problem is this solving, and what result should exist?"></textarea></div>${listField('scope-in', 'In scope', 'One bounded task per line')}${listField('scope-out', 'Out of scope', 'Explicitly name adjacent work not authorized')}${listField('inputs', 'Inputs / constraints', 'Files, links, versions, prerequisites, known gaps')}${listField('deliverables', 'Deliverables', 'Files, code, notes, screenshots, handoff items')}${listField('acceptance', 'Acceptance checks', 'Observable checks with expected outcomes')}${listField('checkpoints', 'Checkpoint plan', 'When to pause and what evidence to record')}</div><div class="dialog-actions"><button class="button button-quiet" type="button" data-action="cancel-dialog">Cancel</button><button class="button button-primary" type="submit">Save draft · no greenlight</button></div></form>`, 'AGENT-AGNOSTIC · HUMAN GATE REQUIRED');
+    $('#contract-form', body).addEventListener('submit', async (event) => {
+      event.preventDefault(); const form = new FormData(event.currentTarget); const value = (key) => String(form.get(key) || '').trim(); const list = (key) => value(key).split('\n').map((line) => line.trim().slice(0, 500)).filter(Boolean).slice(0, 30);
+      const contract = { id: makeId('contract'), projectId: value('projectId'), title: value('title'), purpose: value('purpose'), agentTarget: value('agentTarget'), scopeIn: list('scope-in'), scopeOut: list('scope-out'), inputs: list('inputs'), deliverables: list('deliverables'), acceptance: list('acceptance'), checkpoints: list('checkpoints'), riskLevel: value('riskLevel') || 'medium', status: 'draft', greenlight: { required: true, status: 'not_given', actor: null, at: null, note: 'Draft saved locally. Human greenlight not given.' }, evidenceClass: 'USER_LOCAL', createdAt: now() };
+      if (!contract.projectId) { toast('Choose a project for this contract.', true); return; }
+      const before = clone(manifest);
+      manifest.contracts.unshift(contract); addEvent('created', 'contract', contract.id, `Drafted local build contract: ${contract.title}.`); if (!await persistMutation(before)) return; closeDialog(); setView('contracts'); toast('Contract draft saved. Nothing has been greenlit or assigned.');
+    });
+  }
+
+  function openCheckpointForm() {
+    if (!manifest.projects.length) { toast('Add a project before adding a checkpoint.', true); openProjectForm(); return; }
+    const body = openDialog('Add an evidence checkpoint', `<p class="dialog-callout">A note is self-recorded, not independently verified. Add the exact observation or write NOT_RUN.</p><form id="checkpoint-form"><div class="form-grid"><div class="field full"><label for="checkpoint-title">Checkpoint title</label><input id="checkpoint-title" name="title" maxlength="160" required placeholder="What should be observed?"></div>${projectSelect()}<div class="field"><label for="checkpoint-contract">Related contract (optional)</label><select id="checkpoint-contract" name="contractId"><option value="">No contract</option>${manifest.contracts.map((contract) => `<option value="${escapeHtml(contract.id)}">${escapeHtml(contract.title)}</option>`).join('')}</select></div><div class="field full"><label for="checkpoint-note">Evidence note</label><textarea id="checkpoint-note" name="evidence" maxlength="1000" placeholder="Command/output, artifact link, observed result, or NOT_RUN"></textarea></div></div><div class="dialog-actions"><button class="button button-quiet" type="button" data-action="cancel-dialog">Cancel</button><button class="button button-primary" type="submit">Save planned checkpoint</button></div></form>`);
+    const projectField = $('#projectId', body); const contractField = $('#checkpoint-contract', body);
+    const filterContracts = () => { const selected = contractField.value; const options = manifest.contracts.filter((contract) => contract.projectId === projectField.value); contractField.innerHTML = `<option value="">No contract</option>${options.map((contract) => `<option value="${escapeHtml(contract.id)}">${escapeHtml(contract.title)}</option>`).join('')}`; if (options.some((contract) => contract.id === selected)) contractField.value = selected; };
+    projectField.addEventListener('change', filterContracts); filterContracts();
+    $('#checkpoint-form', body).addEventListener('submit', async (event) => {
+      event.preventDefault(); const form = new FormData(event.currentTarget); const title = String(form.get('title') || '').trim(); const projectId = String(form.get('projectId') || '');
+      if (!title || !projectId) { toast('Title and project are required.', true); return; }
+      const contractId = String(form.get('contractId') || '') || null; const linkedContract = contractId ? byId('contracts', contractId) : null;
+      if (linkedContract && linkedContract.projectId !== projectId) { toast('Choose a contract from the same project, or leave it unlinked.', true); return; }
+      const before = clone(manifest);
+      const checkpoint = { id: makeId('checkpoint'), projectId, contractId, title, status: 'planned', evidence: String(form.get('evidence') || '').trim() ? [String(form.get('evidence')).trim()] : ['NOT_RUN — no evidence recorded yet.'], evidenceClass: 'USER_LOCAL', createdAt: now() };
+      manifest.checkpoints.unshift(checkpoint); addEvent('created', 'checkpoint', checkpoint.id, `Added planned local checkpoint: ${title}.`); if (!await persistMutation(before)) return; closeDialog(); setView('checkpoints'); toast('Checkpoint saved as a local note.');
+    });
+  }
+
+  function openIntakeForm(file) {
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) { toast(`File is over the ${bytesLabel(MAX_FILE_BYTES)} intake limit.`, true); return; }
+    const body = openDialog('Index a file locally', `<p class="dialog-callout">The selected file remains in this browser profile. Maximum 3 MB per file. No upload or agent handoff occurs.</p><form id="intake-form"><div class="form-grid"><div class="field full"><label>Selected file</label><div class="local-check"><span>◇</span><span><strong>${escapeHtml(file.name)}</strong><br>${escapeHtml(file.type || 'application/octet-stream')} · ${bytesLabel(file.size)}</span></div></div><div class="field full"><label for="artifact-title">Artifact title</label><input id="artifact-title" name="title" maxlength="160" value="${escapeHtml(file.name.replace(/\.[^.]+$/, ''))}" required></div><div class="field"><label for="artifact-project">Project</label><select id="artifact-project" name="projectId"><option value="">Unassigned</option>${manifest.projects.map((project) => `<option value="${escapeHtml(project.id)}">${escapeHtml(project.title)}</option>`).join('')}</select></div><div class="field"><label for="artifact-kind">Kind</label><select id="artifact-kind" name="kind"><option value="document">Document</option><option value="image">Image</option><option value="model">3D / model</option><option value="code">Code</option><option value="audio">Audio</option><option value="video">Video</option><option value="other">Other</option></select></div><div class="field full"><label for="artifact-summary">Description / provenance note</label><textarea id="artifact-summary" name="summary" maxlength="10000" placeholder="Where did this come from? What should a chosen agent know?"></textarea></div><div class="field full"><label for="artifact-tags">Search tags</label><input id="artifact-tags" name="tags" maxlength="250" placeholder="design, v1, review"></div><div class="field full"><label class="local-check"><input name="localOnly" type="checkbox" checked required><span>I chose this file and understand it stays in this browser until I export or remove it. Its digest is not proof of authorship.</span></label></div></div><div class="dialog-actions"><button class="button button-quiet" type="button" data-action="cancel-dialog">Cancel</button><button class="button button-primary" type="submit">Save local artifact</button></div></form>`, 'LOCAL FILE · NOT AN UPLOAD');
+    $('#intake-form', body).addEventListener('submit', async (event) => {
+      event.preventDefault(); const form = new FormData(event.currentTarget); const title = String(form.get('title') || '').trim();
+      if (!title) return;
+      const blobId = makeId('blob'); const sha256 = await digest(file); const mediaType = (file.type || 'application/octet-stream').slice(0, 120);
+      try { await putBlob(blobId, file.slice(0, file.size, mediaType)); }
+      catch (error) { await deleteBlob(blobId); toast(`File could not be stored locally: ${error.message}`, true); return; }
+      const before = clone(manifest);
+      const artifact = { id: makeId('artifact'), title, kind: String(form.get('kind') || 'other'), projectId: String(form.get('projectId') || '') || null, summary: String(form.get('summary') || '').trim().slice(0, 10000), sourceType: 'local-file', evidenceClass: 'USER_LOCAL_FILE', fileName: safeFilename(file.name), mediaType, byteSize: file.size, sha256, tags: String(form.get('tags') || '').split(',').map((tag) => tag.trim().slice(0, 48)).filter(Boolean).slice(0, 40), createdAt: now(), blobId };
+      manifest.artifacts.unshift(artifact); addEvent('file_added', 'artifact', artifact.id, `Indexed ${artifact.fileName} locally (${bytesLabel(file.size)}); digest ${sha256 ? 'computed' : 'unavailable'}.`); if (!await persistMutation(before, [blobId])) return; closeDialog(); setView('artifacts'); toast(sha256 ? 'Local file indexed; SHA-256 computed in this browser.' : 'Local file indexed; Web Crypto digest unavailable.');
+    });
+  }
+
+  async function digest(file) {
+    try {
+      if (!globalThis.crypto?.subtle) return null;
+      const data = await file.arrayBuffer();
+      const result = await crypto.subtle.digest('SHA-256', data);
+      return [...new Uint8Array(result)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    } catch { return null; }
+  }
+
+  function openContractDetail(contractId) {
+    const contract = byId('contracts', contractId); if (!contract) return;
+    const list = (title, items) => `<div class="detail-block"><h3>${escapeHtml(title)}</h3>${items?.length ? `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : '<p>Not specified yet.</p>'}</div>`;
+    const gl = contract.greenlight?.status === 'given_local';
+    const demoNote = isDemo(contract) ? '<p class="dialog-callout">Synthetic demo contract: no greenlight, task assignment, execution, or test result exists.</p>' : '';
+    const buttons = [!isDemo(contract) && !gl && contract.greenlight?.required ? `<button class="button button-primary" data-greenlight="${escapeHtml(contract.id)}">Greenlight locally</button>` : '', !isDemo(contract) && gl && contract.status === 'greenlit_local' ? `<button class="button button-outline" data-contract-transition="in_progress_local" data-contract-id="${escapeHtml(contract.id)}">Mark started locally</button>` : '', !isDemo(contract) && contract.status === 'in_progress_local' ? `<button class="button button-outline" data-contract-transition="review_local" data-contract-id="${escapeHtml(contract.id)}">Request local review</button>` : '', !isDemo(contract) && contract.status === 'review_local' ? `<button class="button button-outline" data-contract-transition="complete_local" data-contract-id="${escapeHtml(contract.id)}">Mark complete locally</button>` : ''].filter(Boolean).join('');
+    const body = openDialog('Contract detail', `${demoNote}<div class="contract-detail"><div class="detail-headline"><div><h3>${escapeHtml(contract.title)}</h3><p>${escapeHtml(projectName(contract.projectId))} · ${escapeHtml(contract.agentTarget)} · ${escapeHtml(contract.riskLevel)} risk</p></div><div>${evidencePill(contract)} ${statusPill(contract.status)}</div></div><div class="detail-block"><h3>Objective</h3><p>${escapeHtml(contract.purpose)}</p></div>${list('In scope', contract.scopeIn)}${list('Out of scope', contract.scopeOut)}${list('Inputs', contract.inputs)}${list('Deliverables', contract.deliverables)}${list('Acceptance checks', contract.acceptance)}${list('Checkpoint plan', contract.checkpoints)}<div class="detail-block"><h3>Human greenlight</h3><p>${contract.greenlight?.status === 'given_local' ? `Recorded locally at ${escapeHtml(humanDate(contract.greenlight.at))}. Actor field: ${escapeHtml(contract.greenlight.actor)}. This is not authenticated.` : 'Required; not given. Imported greenlights are reset until a human confirms locally.'}</p><p class="footnote">A local state transition does not assign work, prove execution, or communicate with an agent.</p></div><div class="inline-actions">${buttons}<button type="button" class="button button-quiet" data-action="cancel-dialog">Close</button></div></div>`);
+    body.querySelectorAll('[data-contract-transition]').forEach((button) => button.addEventListener('click', () => transitionContract(button.dataset.contractId, button.dataset.contractTransition)));
+  }
+
+  async function greenlightContract(contractId) {
+    const contract = byId('contracts', contractId); if (!contract || isDemo(contract) || contract.greenlight.status === 'given_local') return;
+    const body = openDialog('Confirm local greenlight', `<p class="dialog-callout">This only changes a record in this browser. It does not authenticate you, assign an agent, start a build, or update Hearthlands.</p><div class="detail-block"><h3>${escapeHtml(contract.title)}</h3><p>${escapeHtml(contract.purpose)}</p></div><label class="local-check" style="margin-top:12px"><input id="confirm-greenlight" type="checkbox"><span>I reviewed this contract and explicitly greenlight this scope locally.</span></label><div class="dialog-actions"><button class="button button-quiet" type="button" data-action="cancel-dialog">Cancel</button><button class="button button-primary" id="confirm-greenlight-button" type="button" disabled>Record local greenlight</button></div>`, 'HUMAN DECISION · BROWSER ONLY');
+    const checkbox = $('#confirm-greenlight', body); const button = $('#confirm-greenlight-button', body); checkbox.addEventListener('change', () => { button.disabled = !checkbox.checked; });
+    button.addEventListener('click', async () => {
+      const before = clone(manifest);
+      contract.greenlight = { required: true, status: 'given_local', actor: 'Local browser user (not authenticated)', at: now(), note: 'Human confirmed in this browser only; no agent was assigned.' };
+      contract.status = 'greenlit_local'; addEvent('greenlit_local', 'contract', contract.id, `Local human greenlight recorded for “${contract.title}”; no agent dispatched.`);
+      if (!await persistMutation(before)) return; closeDialog(); render(); toast('Local greenlight recorded. No agent was assigned.');
+    });
+  }
+
+  async function transitionContract(contractId, status) {
+    const contract = byId('contracts', contractId); if (!contract || isDemo(contract)) return;
+    const allowed = { in_progress_local: contract.status === 'greenlit_local', review_local: contract.status === 'in_progress_local', complete_local: contract.status === 'review_local' };
+    if (!allowed[status]) { toast('That local status transition is not available.', true); return; }
+    const label = { in_progress_local: 'Start tracking this work locally?', review_local: 'Request a local review checkpoint?', complete_local: 'Mark this contract complete locally?' }[status];
+    const body = openDialog('Confirm local status update', `<p class="dialog-callout">No agent is contacted. This status is a manual record, not evidence that work ran or was reviewed elsewhere.</p><div class="detail-block"><h3>${escapeHtml(contract.title)}</h3><p>${escapeHtml(label)}</p></div><div class="dialog-actions"><button class="button button-quiet" type="button" data-action="cancel-dialog">Keep current status</button><button class="button button-primary" id="confirm-status" type="button">Confirm locally</button></div>`);
+    $('#confirm-status', body).addEventListener('click', async () => {
+      const before = clone(manifest);
+      contract.status = status; addEvent('updated', 'contract', contract.id, `Contract status set to ${labelFor(status)} manually in this browser.`);
+      if (status === 'review_local') manifest.checkpoints.unshift({ id: makeId('checkpoint'), projectId: contract.projectId, contractId: contract.id, title: `Review requested: ${contract.title}`, status: 'planned', evidence: ['NOT_RUN — review has not been independently completed.'], evidenceClass: 'USER_LOCAL', createdAt: now() });
+      if (!await persistMutation(before)) return; closeDialog(); render(); toast(`Contract status updated locally: ${labelFor(status)}.`);
+    });
+  }
+
+  async function recordCheckpoint(checkpointId) {
+    const checkpoint = byId('checkpoints', checkpointId); if (!checkpoint || isDemo(checkpoint)) return;
+    const body = openDialog('Record a checkpoint note', `<p class="dialog-callout">Only mark this note recorded if you actually observed the evidence. This records your statement locally; it does not independently verify it.</p><div class="detail-block"><h3>${escapeHtml(checkpoint.title)}</h3><p>${escapeHtml(checkpoint.evidence.join(' · '))}</p></div><label class="local-check" style="margin-top:12px"><input id="confirm-checkpoint" type="checkbox"><span>I personally observed and wrote this evidence note.</span></label><div class="dialog-actions"><button class="button button-quiet" type="button" data-action="cancel-dialog">Cancel</button><button class="button button-primary" id="confirm-checkpoint-button" type="button" disabled>Mark note recorded locally</button></div>`);
+    const check = $('#confirm-checkpoint', body); const button = $('#confirm-checkpoint-button', body); check.addEventListener('change', () => { button.disabled = !check.checked; });
+    button.addEventListener('click', async () => { const before = clone(manifest); checkpoint.status = 'recorded_local'; checkpoint.evidenceClass = 'USER_LOCAL'; addEvent('checkpoint_recorded', 'checkpoint', checkpoint.id, `Manually marked checkpoint note recorded: ${checkpoint.title}.`); if (!await persistMutation(before)) return; closeDialog(); render(); toast('Checkpoint marked recorded locally, not independently verified.'); });
+  }
+
+  async function downloadArtifact(artifactId) {
+    const artifact = byId('artifacts', artifactId); if (!artifact?.blobId) return;
+    const blob = await getBlob(artifact.blobId);
+    if (!blob) { toast('The file bytes are not available in this browser. Re-import a bundle that includes them.', true); return; }
+    downloadBlob(blob, safeFilename(artifact.fileName || artifact.title));
+  }
+
+  async function removeArtifact(artifactId) {
+    const artifact = byId('artifacts', artifactId); if (!artifact || isDemo(artifact)) return;
+    if (!window.confirm(`Remove “${artifact.title}” and its local file from this browser? This cannot be undone unless you exported it.`)) return;
+    const before = clone(manifest);
+    manifest.artifacts = manifest.artifacts.filter((row) => row.id !== artifactId);
+    addEvent('updated', 'artifact', artifactId, `Removed local artifact index and attached file: ${artifact.title}.`);
+    if (!await persistMutation(before)) return;
+    if (artifact.blobId) await deleteBlob(artifact.blobId);
+    render(); toast('Local artifact and file removed.');
+  }
+
+  function openProjectDetail(projectId) {
+    const project = byId('projects', projectId); if (!project) return;
+    const artifacts = manifest.artifacts.filter((row) => row.projectId === projectId);
+    const contracts = manifest.contracts.filter((row) => row.projectId === projectId);
+    const checkpoints = manifest.checkpoints.filter((row) => row.projectId === projectId);
+    const block = (title, rows, renderRow) => `<div class="detail-block"><h3>${title} (${rows.length})</h3>${rows.length ? `<ul>${rows.map(renderRow).join('')}</ul>` : '<p>Nothing linked yet.</p>'}</div>`;
+    openDialog('Project map detail', `<div class="detail-headline"><div><h3>${escapeHtml(project.title)}</h3><p>${escapeHtml(project.summary)}</p></div>${evidencePill(project)}</div><div class="detail-block"><h3>Stage and tags</h3><p>${escapeHtml(labelFor(project.stage))} · ${(project.tags ?? []).map(escapeHtml).join(', ') || 'No tags'}</p><p class="footnote">${isDemo(project) ? 'Synthetic example; not a live room.' : 'Local index entry; no room membership is implied.'}</p></div>${block('Artifacts', artifacts, (row) => `<li>${escapeHtml(row.title)} — ${escapeHtml(evidenceClass(row))}</li>`)}${block('Contracts', contracts, (row) => `<li>${escapeHtml(row.title)} — ${escapeHtml(labelFor(row.status))}</li>`)}${block('Checkpoints', checkpoints, (row) => `<li>${escapeHtml(row.title)} — ${escapeHtml(labelFor(row.status))}</li>`)}<div class="dialog-actions"><button class="button button-quiet" type="button" data-action="cancel-dialog">Close</button></div>`);
+  }
+
+  function openImportExport() {
+    const body = openDialog('Portable data · import / export', `<p class="dialog-callout">Exports are local downloads. Import appends records into this browser and marks them imported/unverified. Imported greenlights are reset and require fresh human confirmation.</p><div class="detail-block"><h3>Export choices</h3><p>Index-only package includes record metadata but no file bytes. Full local package includes files you previously selected, Base64-embedded in JSON (maximum total bundle size ${bytesLabel(MAX_BUNDLE_BYTES)}).</p><div class="inline-actions" style="margin-top:10px"><button class="button button-outline" id="export-index" type="button">Export index only</button><button class="button button-primary" id="export-with-files" type="button">Export index + local files</button></div></div><div class="detail-block"><h3>Import a package</h3><p>Validates the version and relationships, gives conflicting IDs new local IDs, and preserves source evidence while making origin unverified.</p><div class="inline-actions" style="margin-top:10px"><button class="button button-outline" id="choose-import" type="button">Choose JSON bundle</button><a class="button button-quiet" href="demo-data.json" download>Download synthetic example</a></div></div><p class="footnote">No server sync · no API · no secrets included. Check the package before sharing it.</p>`);
+    $('#export-index', body).addEventListener('click', () => exportBundle(false));
+    $('#export-with-files', body).addEventListener('click', () => exportBundle(true));
+    $('#choose-import', body).addEventListener('click', () => { closeDialog(); $('#import-input').click(); });
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.style.display = 'none'; document.body.append(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function bytesToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1] || ''); reader.onerror = () => reject(reader.error || new Error('File read failed')); reader.readAsDataURL(blob);
+    });
+  }
+  async function exportBundle(includeFiles) {
+    addEvent('exported', 'workbench', null, `Exported ${includeFiles ? 'index and selected local files' : 'index only'} from this browser.`);
+    const saved = await saveManifest();
+    const bundle = clone(manifest); bundle.exportedAt = now(); bundle.evidenceClass = 'LOCAL_WORKBENCH_EXPORT'; bundle.attachments = [];
+    let total = 0;
+    if (includeFiles) {
+      for (const artifact of bundle.artifacts) {
+        if (!artifact.blobId) continue;
+        const blob = await getBlob(artifact.blobId);
+        if (!blob) continue;
+        total += blob.size;
+        if (total > MAX_BUNDLE_BYTES) { toast(`Local file bytes exceed the ${bytesLabel(MAX_BUNDLE_BYTES)} bundle limit. Use index-only export.`, true); return; }
+        bundle.attachments.push({ blobId: artifact.blobId, fileName: safeFilename(artifact.fileName || 'artifact'), mediaType: artifact.mediaType || 'application/octet-stream', byteSize: blob.size, sha256: artifact.sha256 || await digest(blob), base64: await bytesToBase64(blob) });
+      }
+    }
+    const content = JSON.stringify(bundle, null, 2);
+    if (new Blob([content]).size > MAX_BUNDLE_BYTES) { toast('The JSON export exceeds the bundle limit. Export the index without file bytes.', true); return; }
+    downloadBlob(new Blob([content], { type: 'application/json' }), `hearthlands-kael-workbench-${new Date().toISOString().slice(0, 10)}.json`);
+    if (!saved) { toast('Export downloaded, but the latest browser-storage save failed; keep this downloaded copy.', true); return; }
+    toast(includeFiles ? `Exported local index and ${bundle.attachments.length} attached file(s).` : 'Exported index and metadata only.');
+  }
+
+  function base64ToBlob(base64, type) {
+    const binary = atob(base64); const bytes = new Uint8Array(binary.length);
+    for (let start = 0; start < binary.length; start += 0x8000) { const end = Math.min(start + 0x8000, binary.length); for (let index = start; index < end; index++) bytes[index] = binary.charCodeAt(index); }
+    return new Blob([bytes], { type: type || 'application/octet-stream' });
+  }
+
+  async function importBundleFile(file) {
+    if (!file) return;
+    if (file.size > MAX_BUNDLE_BYTES) { toast(`Import is over the ${bytesLabel(MAX_BUNDLE_BYTES)} limit.`, true); return; }
+    const before = clone(manifest); const storedBlobIds = [];
+    try {
+      const imported = JSON.parse(await file.text());
+      const errors = globalThis.KaelBundleValidation.validateBundle(imported);
+      if (errors.length) throw new Error(errors[0]);
+      const addedBlobs = new Map();
+      for (const attachment of imported.attachments) {
+        const blob = base64ToBlob(attachment.base64, attachment.mediaType);
+        if (blob.size !== attachment.byteSize) throw new Error(`Attachment size mismatch for ${attachment.fileName}.`);
+        if (attachment.sha256) { const actual = await digest(blob); if (actual && actual !== attachment.sha256) throw new Error(`SHA-256 mismatch for ${attachment.fileName}.`); }
+        addedBlobs.set(attachment.blobId, blob);
+      }
+      const usedIds = new Set([...manifest.projects, ...manifest.artifacts, ...manifest.contracts, ...manifest.checkpoints].map((row) => row.id));
+      const remap = new Map();
+      for (const row of [...imported.projects, ...imported.artifacts, ...imported.contracts, ...imported.checkpoints]) {
+        const newId = usedIds.has(row.id) ? makeId('import') : row.id; usedIds.add(newId); remap.set(row.id, newId);
+      }
+      const blobRemap = new Map();
+      for (const [oldBlobId, blob] of addedBlobs.entries()) {
+        const newBlobId = blobRemap.get(oldBlobId) ?? makeId('blob'); blobRemap.set(oldBlobId, newBlobId); storedBlobIds.push(newBlobId); await putBlob(newBlobId, blob);
+      }
+      const importedProjects = imported.projects.map((row) => ({ ...row, id: remap.get(row.id), evidenceClass: 'IMPORTED_UNVERIFIED' }));
+      const importedArtifacts = imported.artifacts.map((row) => ({ ...row, id: remap.get(row.id), projectId: row.projectId ? remap.get(row.projectId) : null, blobId: row.blobId ? (blobRemap.get(row.blobId) ?? null) : null, sourceType: 'imported', evidenceClass: 'IMPORTED_UNVERIFIED' }));
+      const importedContracts = imported.contracts.map((row) => ({ ...row, id: remap.get(row.id), projectId: remap.get(row.projectId), status: 'draft', evidenceClass: 'IMPORTED_UNVERIFIED', greenlight: { required: true, status: 'not_given', actor: null, at: null, note: row.greenlight?.status === 'given_local' ? `Imported prior local greenlight (${row.greenlight.at || 'date unknown'}); not re-authorized here.` : 'Imported; human greenlight not given in this browser.' } }));
+      const importedCheckpoints = imported.checkpoints.map((row) => ({ ...row, id: remap.get(row.id), projectId: remap.get(row.projectId), contractId: row.contractId ? remap.get(row.contractId) : null, status: 'planned', evidenceClass: 'IMPORTED_UNVERIFIED', evidence: [...(row.evidence ?? []), 'Imported note; not independently verified.'] }));
+      manifest.projects.unshift(...importedProjects); manifest.artifacts.unshift(...importedArtifacts); manifest.contracts.unshift(...importedContracts); manifest.checkpoints.unshift(...importedCheckpoints);
+      const importedEvents = imported.events.slice(0, 400).map((row) => ({ id: makeId('import-event'), type: 'imported', entityType: 'workbench', entityId: null, evidenceClass: 'IMPORTED_UNVERIFIED', summary: `Imported: ${String(row.summary || '').slice(0, 450)}`, at: row.at && !Number.isNaN(Date.parse(row.at)) ? row.at : now() }));
+      manifest.events.unshift(...importedEvents); addEvent('imported', 'workbench', null, `Imported ${importedProjects.length} project(s), ${importedArtifacts.length} artifact(s), ${importedContracts.length} contract(s), and ${importedCheckpoints.length} checkpoint(s) from ${safeFilename(file.name)}.`);
+      if (!await persistMutation(before, storedBlobIds)) { $('#import-input').value = ''; return; }
+      storedBlobIds.length = 0; $('#import-input').value = ''; setView('overview'); toast('Package imported. Records are unverified; prior greenlights require fresh confirmation.');
+    } catch (error) { manifest = before; for (const blobId of storedBlobIds) await deleteBlob(blobId); toast(`Import rejected: ${error.message}`, true); $('#import-input').value = ''; }
+  }
+
+  function handleFileSelection(file) { if (file) openIntakeForm(file); }
+
+  document.addEventListener('click', async (event) => {
+    const nav = event.target.closest('[data-nav]'); if (nav) { event.preventDefault(); setView(nav.dataset.nav); return; }
+    const action = event.target.closest('[data-action]')?.dataset.action;
+    if (action === 'new-project') { openProjectForm(); return; }
+    if (action === 'new-contract') { openContractForm(); return; }
+    if (action === 'new-checkpoint') { openCheckpointForm(); return; }
+    if (action === 'cancel-dialog') { closeDialog(); return; }
+    const detail = event.target.closest('[data-contract-detail]'); if (detail) { openContractDetail(detail.dataset.contractDetail); return; }
+    const greenlight = event.target.closest('[data-greenlight]'); if (greenlight) { greenlightContract(greenlight.dataset.greenlight); return; }
+    const transition = event.target.closest('[data-contract-transition]'); if (transition) { transitionContract(transition.dataset.contractId, transition.dataset.contractTransition); return; }
+    const checkpoint = event.target.closest('[data-record-checkpoint]'); if (checkpoint) { recordCheckpoint(checkpoint.dataset.recordCheckpoint); return; }
+    const project = event.target.closest('[data-open-project]'); if (project) { openProjectDetail(project.dataset.openProject); return; }
+    const download = event.target.closest('[data-download-artifact]'); if (download) { await downloadArtifact(download.dataset.downloadArtifact); return; }
+    const remove = event.target.closest('[data-delete-artifact]'); if (remove) { await removeArtifact(remove.dataset.deleteArtifact); return; }
+    const filter = event.target.closest('[data-checkpoint-filter]'); if (filter) { checkpointFilter = filter.dataset.checkpointFilter; render(); return; }
+    if (event.target.closest('#new-contract-button')) { openContractForm(); return; }
+    if (event.target.closest('#import-button')) { openImportExport(); return; }
+    if (event.target.closest('#choose-artifact') || event.target.closest('#choose-artifact-secondary')) { $('#artifact-file-input')?.click(); return; }
+    if (event.target.closest('#dismiss-notice')) { noticeDismissed = true; $('.notice-bar')?.classList.add('hidden'); }
+  });
+
+  document.addEventListener('change', async (event) => {
+    if (event.target.id === 'artifact-file-input') { handleFileSelection(event.target.files?.[0]); event.target.value = ''; }
+    if (event.target.id === 'import-input') await importBundleFile(event.target.files?.[0]);
+  });
+  document.addEventListener('dragover', (event) => { if (event.target.closest('#artifact-dropzone')) { event.preventDefault(); $('#artifact-dropzone')?.classList.add('drag-over'); } });
+  document.addEventListener('dragleave', (event) => { if (event.target.closest('#artifact-dropzone')) $('#artifact-dropzone')?.classList.remove('drag-over'); });
+  document.addEventListener('drop', (event) => { if (event.target.closest('#artifact-dropzone')) { event.preventDefault(); $('#artifact-dropzone')?.classList.remove('drag-over'); handleFileSelection(event.dataTransfer?.files?.[0]); } });
+  $('#global-search').addEventListener('input', (event) => { query = event.target.value; if (currentView === 'overview') setView('projects'); else render(); });
+  $('#dialog-close').addEventListener('click', closeDialog);
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) closeDialog(); });
+
+  async function init() {
+    db = await openDatabase();
+    manifest = await loadManifest();
+    if (!manifest) { manifest = clone(SEED); await saveManifest(); }
+    if (!manifest.attachments) manifest.attachments = [];
+    if (!noticeDismissed) $('.notice-bar')?.classList.remove('hidden');
+    render();
+    if (!db) toast('IndexedDB is unavailable. Text records use a browser-local fallback; file bytes are only kept for this tab.', true);
+  }
+
+  init().catch((error) => { root.innerHTML = `<div class="empty-state"><strong>Workbench could not start</strong><p>${escapeHtml(error.message)}</p></div>`; });
+})();

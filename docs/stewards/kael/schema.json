@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Narutoninjawarrior/agentic-hearthlands/blob/main/docs/stewards/kael/schema.json",
+  "title": "Kael Hearthlands Workbench Bundle",
+  "description": "Portable, explicitly local workbench index. It is not an authenticated server record or a live Hearthlands API payload.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "exportedAt", "evidenceClass", "projects", "artifacts", "contracts", "checkpoints", "events", "attachments"],
+  "properties": {
+    "format": { "const": "hearthlands-kael-workbench" },
+    "version": { "const": 1 },
+    "exportedAt": { "type": "string", "format": "date-time" },
+    "evidenceClass": { "const": "LOCAL_WORKBENCH_EXPORT" },
+    "projects": { "type": "array", "items": { "$ref": "#/$defs/project" } },
+    "artifacts": { "type": "array", "items": { "$ref": "#/$defs/artifact" } },
+    "contracts": { "type": "array", "items": { "$ref": "#/$defs/contract" } },
+    "checkpoints": { "type": "array", "items": { "$ref": "#/$defs/checkpoint" } },
+    "events": { "type": "array", "items": { "$ref": "#/$defs/event" } },
+    "attachments": { "type": "array", "items": { "$ref": "#/$defs/attachment" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[A-Za-z0-9._:-]+$" },
+    "shortText": { "type": "string", "maxLength": 500 },
+    "text": { "type": "string", "maxLength": 10000 },
+    "tags": { "type": "array", "maxItems": 40, "items": { "type": "string", "minLength": 1, "maxLength": 48 } },
+    "demoOrLocal": { "enum": ["ILLUSTRATIVE_DEMO", "USER_LOCAL", "IMPORTED_UNVERIFIED"] },
+    "project": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "summary", "stage", "tags", "evidenceClass", "createdAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "summary": { "$ref": "#/$defs/text" }, "stage": { "enum": ["idea", "active", "paused", "complete"] },
+        "tags": { "$ref": "#/$defs/tags" }, "evidenceClass": { "$ref": "#/$defs/demoOrLocal" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "artifact": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "kind", "projectId", "summary", "sourceType", "evidenceClass", "fileName", "mediaType", "byteSize", "sha256", "tags", "createdAt", "blobId"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "kind": { "enum": ["document", "image", "model", "code", "audio", "video", "other"] },
+        "projectId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id" }] },
+        "summary": { "$ref": "#/$defs/text" }, "sourceType": { "enum": ["demo", "local-file", "imported"] },
+        "evidenceClass": { "enum": ["ILLUSTRATIVE_DEMO", "USER_LOCAL_FILE", "IMPORTED_UNVERIFIED"] },
+        "fileName": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 255 }] },
+        "mediaType": { "type": "string", "maxLength": 120 }, "byteSize": { "type": "integer", "minimum": 0, "maximum": 3145728 },
+        "sha256": { "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^[a-f0-9]{64}$" }] },
+        "tags": { "$ref": "#/$defs/tags" }, "createdAt": { "type": "string", "format": "date-time" },
+        "blobId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id" }] }
+      }
+    },
+    "greenlight": {
+      "type": "object", "additionalProperties": false,
+      "required": ["required", "status", "actor", "at", "note"],
+      "properties": {
+        "required": { "type": "boolean" }, "status": { "enum": ["not_given", "given_local"] },
+        "actor": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 120 }] },
+        "at": { "oneOf": [{ "type": "null" }, { "type": "string", "format": "date-time" }] },
+        "note": { "$ref": "#/$defs/shortText" }
+      }
+    },
+    "contract": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "projectId", "title", "purpose", "agentTarget", "scopeIn", "scopeOut", "inputs", "deliverables", "acceptance", "checkpoints", "riskLevel", "status", "greenlight", "evidenceClass", "createdAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "projectId": { "$ref": "#/$defs/id" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 }, "purpose": { "$ref": "#/$defs/text" },
+        "agentTarget": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "scopeIn": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 500 } },
+        "scopeOut": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 500 } },
+        "inputs": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 500 } },
+        "deliverables": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 500 } },
+        "acceptance": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 500 } },
+        "checkpoints": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 500 } },
+        "riskLevel": { "enum": ["low", "medium", "high"] },
+        "status": { "enum": ["draft", "ready_for_greenlight", "greenlit_local", "in_progress_local", "review_local", "complete_local", "blocked_local"] },
+        "greenlight": { "$ref": "#/$defs/greenlight" }, "evidenceClass": { "$ref": "#/$defs/demoOrLocal" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "checkpoint": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "projectId", "contractId", "title", "status", "evidence", "evidenceClass", "createdAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "projectId": { "$ref": "#/$defs/id" },
+        "contractId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id" }] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "status": { "enum": ["planned", "recorded_local", "blocked_local"] },
+        "evidence": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 1000 } },
+        "evidenceClass": { "$ref": "#/$defs/demoOrLocal" }, "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "event": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "type", "entityType", "entityId", "summary", "evidenceClass", "at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "type": { "enum": ["seeded", "created", "updated", "greenlit_local", "checkpoint_recorded", "imported", "exported", "file_added"] },
+        "entityType": { "enum": ["workbench", "project", "artifact", "contract", "checkpoint"] },
+        "entityId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id" }] },
+        "summary": { "$ref": "#/$defs/shortText" }, "evidenceClass": { "$ref": "#/$defs/demoOrLocal" },
+        "at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "attachment": {
+      "type": "object", "additionalProperties": false,
+      "required": ["blobId", "fileName", "mediaType", "byteSize", "sha256", "base64"],
+      "properties": {
+        "blobId": { "$ref": "#/$defs/id" }, "fileName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "mediaType": { "type": "string", "maxLength": 120 }, "byteSize": { "type": "integer", "minimum": 0, "maximum": 3145728 },
+        "sha256": { "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^[a-f0-9]{64}$" }] }, "base64": { "type": "string", "contentEncoding": "base64", "maxLength": 4194304 }
+      }
+    }
+  }
+}

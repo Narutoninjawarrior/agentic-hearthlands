@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f5f2">
+  <title>Hearthlands Workbench — Local Prototype</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="bundle-validation.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Workbench navigation">
+      <a class="brand" href="#overview" data-nav="overview" aria-label="Hearthlands Workbench overview">
+        <span class="brand-mark" aria-hidden="true">H</span>
+        <span><strong>Hearthlands</strong><small>KAEL WORKBENCH</small></span>
+      </a>
+      <div class="sidebar-note"><span class="pulse-dot"></span> Local prototype <b>●</b><small>Nothing is connected</small></div>
+      <nav class="nav-list">
+        <button class="nav-item active" data-nav="overview"><span class="nav-icon">⌂</span>Overview</button>
+        <button class="nav-item" data-nav="projects"><span class="nav-icon">▦</span>Project map <span id="nav-project-count" class="nav-count">0</span></button>
+        <button class="nav-item" data-nav="artifacts"><span class="nav-icon">◇</span>Artifacts <span id="nav-artifact-count" class="nav-count">0</span></button>
+        <button class="nav-item" data-nav="contracts"><span class="nav-icon">▤</span>Build contracts <span id="nav-contract-count" class="nav-count">0</span></button>
+        <button class="nav-item" data-nav="checkpoints"><span class="nav-icon">◷</span>Evidence & checkpoints</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="guard-card"><div class="guard-icon">⌑</div><strong>Boundary first</strong><p>No server calls, agent dispatch, room access, or identity authority in this prototype.</p><a href="README.md">Read the boundary notes <span>↗</span></a></div>
+        <div class="sidebar-foot">Private working surface <span>·</span> v0.1</div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-context"><span class="crumb">WORKSPACE</span><span class="crumb-sep">/</span><span id="current-view-label">Overview</span></div>
+        <div class="topbar-actions">
+          <label class="searchbox"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Search projects, artifacts, contracts…" autocomplete="off" aria-label="Search workbench"></label>
+          <button class="button button-quiet" id="import-button" type="button">Import / Export</button>
+          <button class="button button-primary" id="new-contract-button" type="button"><span aria-hidden="true">＋</span> New contract</button>
+          <input id="import-input" type="file" accept="application/json,.json" hidden>
+        </div>
+      </header>
+
+      <div class="notice-bar"><span class="notice-mark">i</span><div><strong>Demo data is illustrative.</strong> Greenlights and uploaded files stay in this browser profile. No f88, agent, server, or live room is connected.</div><button id="dismiss-notice" type="button" aria-label="Dismiss note">×</button></div>
+
+      <section class="content-wrap" id="view-root" aria-live="polite" aria-busy="false"></section>
+    </main>
+  </div>
+
+  <dialog id="workbench-dialog" class="dialog-shell" aria-labelledby="dialog-title">
+    <div class="dialog-head"><div><p class="eyebrow" id="dialog-eyebrow">LOCAL WORKBENCH</p><h2 id="dialog-title">Create record</h2></div><button class="icon-button" id="dialog-close" type="button" aria-label="Close dialog">×</button></div>
+    <div id="dialog-body" class="dialog-body"></div>
+  </dialog>
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

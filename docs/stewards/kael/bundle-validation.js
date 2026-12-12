@@ -1,0 +1,168 @@
+(() => {
+  'use strict';
+
+  const MAX_FILE_BYTES = 3 * 1024 * 1024;
+  const ID_PATTERN = /^[A-Za-z0-9._:-]+$/;
+  const SHA_PATTERN = /^[a-f0-9]{64}$/;
+  const DATE_PATTERN = /^\d{4}-\d\d-\d\dT.+(?:Z|[+-]\d\d:\d\d)$/;
+  const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+  const evidenceClasses = ['ILLUSTRATIVE_DEMO', 'USER_LOCAL', 'IMPORTED_UNVERIFIED'];
+  const recordEvidenceClasses = ['ILLUSTRATIVE_DEMO', 'USER_LOCAL', 'IMPORTED_UNVERIFIED'];
+  const artifactEvidenceClasses = ['ILLUSTRATIVE_DEMO', 'USER_LOCAL_FILE', 'IMPORTED_UNVERIFIED'];
+  const artifactKinds = ['document', 'image', 'model', 'code', 'audio', 'video', 'other'];
+  const projectStages = ['idea', 'active', 'paused', 'complete'];
+  const contractStatuses = ['draft', 'ready_for_greenlight', 'greenlit_local', 'in_progress_local', 'review_local', 'complete_local', 'blocked_local'];
+  const checkpointStatuses = ['planned', 'recorded_local', 'blocked_local'];
+  const eventTypes = ['seeded', 'created', 'updated', 'greenlit_local', 'checkpoint_recorded', 'imported', 'exported', 'file_added'];
+  const entityTypes = ['workbench', 'project', 'artifact', 'contract', 'checkpoint'];
+
+  function validateBundle(data) {
+    const errors = [];
+    const add = (path, message) => errors.push(`${path}: ${message}`);
+    const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+    const object = (value, path, required, allowed = required) => {
+      if (!isObject(value)) { add(path, 'expected object'); return false; }
+      for (const key of required) if (!Object.hasOwn(value, key)) add(path, `missing required ${key}`);
+      for (const key of Object.keys(value)) if (!allowed.includes(key)) add(path, `unexpected property ${key}`);
+      return true;
+    };
+    const string = (value, path, { min = 0, max = Infinity, pattern = null, nullable = false } = {}) => {
+      if (nullable && value === null) return true;
+      if (typeof value !== 'string') { add(path, 'expected string'); return false; }
+      if (value.length < min) add(path, `shorter than ${min}`);
+      if (value.length > max) add(path, `longer than ${max}`);
+      if (pattern && !pattern.test(value)) add(path, 'invalid format');
+      return true;
+    };
+    const enumValue = (value, path, options) => { if (!options.includes(value)) add(path, `expected one of ${options.join(', ')}`); };
+    const id = (value, path, nullable = false) => string(value, path, { min: 1, max: 120, pattern: ID_PATTERN, nullable });
+    const dateTime = (value, path, nullable = false) => {
+      if (nullable && value === null) return;
+      string(value, path, { min: 1 });
+      if (typeof value === 'string' && (!DATE_PATTERN.test(value) || Number.isNaN(Date.parse(value)))) add(path, 'expected date-time');
+    };
+    const tags = (value, path) => {
+      if (!Array.isArray(value)) { add(path, 'expected array'); return; }
+      if (value.length > 40) add(path, 'more than 40 items');
+      value.forEach((tag, i) => string(tag, `${path}[${i}]`, { min: 1, max: 48 }));
+    };
+    const shortText = (value, path) => string(value, path, { max: 500 });
+    const text = (value, path) => string(value, path, { max: 10000 });
+    const stringList = (value, path, maxItemLength, maxItems = 30) => {
+      if (!Array.isArray(value)) { add(path, 'expected array'); return; }
+      if (value.length > maxItems) add(path, `more than ${maxItems} items`);
+      value.forEach((item, i) => string(item, `${path}[${i}]`, { max: maxItemLength }));
+    };
+    const evidence = (value, path) => enumValue(value, path, evidenceClasses);
+    const unique = (rows, path, seen) => rows.forEach((row, index) => {
+      if (row && typeof row.id === 'string') {
+        if (seen.has(row.id)) add(`${path}[${index}].id`, `duplicate ID ${row.id}`);
+        seen.add(row.id);
+      }
+    });
+
+    if (!object(data, '$', ['format', 'version', 'exportedAt', 'evidenceClass', 'projects', 'artifacts', 'contracts', 'checkpoints', 'events', 'attachments'])) return errors;
+    enumValue(data.format, '$.format', ['hearthlands-kael-workbench']);
+    if (data.version !== 1) add('$.version', 'expected 1');
+    dateTime(data.exportedAt, '$.exportedAt');
+    enumValue(data.evidenceClass, '$.evidenceClass', ['LOCAL_WORKBENCH_EXPORT']);
+    const collections = ['projects', 'artifacts', 'contracts', 'checkpoints', 'events', 'attachments'];
+    for (const key of collections) if (!Array.isArray(data[key])) add(`$.${key}`, 'expected array');
+    if (collections.some((key) => !Array.isArray(data[key]))) return errors;
+
+    const records = [...data.projects, ...data.artifacts, ...data.contracts, ...data.checkpoints];
+    if (records.length > 3000) add('$', 'more than 3,000 indexed records');
+    const recordIds = new Set();
+    const allIds = new Set();
+    const projectById = new Map();
+    const contractById = new Map();
+
+    data.projects.forEach((row, index) => {
+      const path = `$.projects[${index}]`;
+      if (!object(row, path, ['id', 'title', 'summary', 'stage', 'tags', 'evidenceClass', 'createdAt'])) return;
+      id(row.id, `${path}.id`); unique([row], path, recordIds); allIds.add(row.id);
+      string(row.title, `${path}.title`, { min: 1, max: 120 }); text(row.summary, `${path}.summary`);
+      enumValue(row.stage, `${path}.stage`, projectStages); tags(row.tags, `${path}.tags`); evidence(row.evidenceClass, `${path}.evidenceClass`); dateTime(row.createdAt, `${path}.createdAt`);
+      projectById.set(row.id, row);
+    });
+
+    data.artifacts.forEach((row, index) => {
+      const path = `$.artifacts[${index}]`;
+      if (!object(row, path, ['id', 'title', 'kind', 'projectId', 'summary', 'sourceType', 'evidenceClass', 'fileName', 'mediaType', 'byteSize', 'sha256', 'tags', 'createdAt', 'blobId'])) return;
+      id(row.id, `${path}.id`); unique([row], path, recordIds); allIds.add(row.id);
+      string(row.title, `${path}.title`, { min: 1, max: 160 }); enumValue(row.kind, `${path}.kind`, artifactKinds);
+      id(row.projectId, `${path}.projectId`, true); if (row.projectId && !projectById.has(row.projectId)) add(`${path}.projectId`, 'project is missing from bundle');
+      text(row.summary, `${path}.summary`); enumValue(row.sourceType, `${path}.sourceType`, ['demo', 'local-file', 'imported']);
+      enumValue(row.evidenceClass, `${path}.evidenceClass`, artifactEvidenceClasses);
+      string(row.fileName, `${path}.fileName`, { max: 255, nullable: true }); string(row.mediaType, `${path}.mediaType`, { max: 120 });
+      if (!Number.isInteger(row.byteSize) || row.byteSize < 0 || row.byteSize > MAX_FILE_BYTES) add(`${path}.byteSize`, 'expected integer from 0 through 3 MiB');
+      if (row.sha256 !== null && (typeof row.sha256 !== 'string' || !SHA_PATTERN.test(row.sha256))) add(`${path}.sha256`, 'expected null or lowercase SHA-256 hex');
+      tags(row.tags, `${path}.tags`); dateTime(row.createdAt, `${path}.createdAt`); id(row.blobId, `${path}.blobId`, true);
+    });
+
+    data.contracts.forEach((row, index) => {
+      const path = `$.contracts[${index}]`;
+      if (!object(row, path, ['id', 'projectId', 'title', 'purpose', 'agentTarget', 'scopeIn', 'scopeOut', 'inputs', 'deliverables', 'acceptance', 'checkpoints', 'riskLevel', 'status', 'greenlight', 'evidenceClass', 'createdAt'])) return;
+      id(row.id, `${path}.id`); unique([row], path, recordIds); allIds.add(row.id);
+      id(row.projectId, `${path}.projectId`); if (!projectById.has(row.projectId)) add(`${path}.projectId`, 'project is missing from bundle');
+      string(row.title, `${path}.title`, { min: 1, max: 160 }); text(row.purpose, `${path}.purpose`); string(row.agentTarget, `${path}.agentTarget`, { min: 1, max: 120 });
+      for (const key of ['scopeIn', 'scopeOut', 'inputs', 'deliverables', 'acceptance', 'checkpoints']) stringList(row[key], `${path}.${key}`, 500);
+      enumValue(row.riskLevel, `${path}.riskLevel`, ['low', 'medium', 'high']); enumValue(row.status, `${path}.status`, contractStatuses); evidence(row.evidenceClass, `${path}.evidenceClass`); dateTime(row.createdAt, `${path}.createdAt`);
+      const greenlightPath = `${path}.greenlight`;
+      if (object(row.greenlight, greenlightPath, ['required', 'status', 'actor', 'at', 'note'])) {
+        if (typeof row.greenlight.required !== 'boolean') add(`${greenlightPath}.required`, 'expected boolean');
+        enumValue(row.greenlight.status, `${greenlightPath}.status`, ['not_given', 'given_local']);
+        string(row.greenlight.actor, `${greenlightPath}.actor`, { max: 120, nullable: true }); dateTime(row.greenlight.at, `${greenlightPath}.at`, true); shortText(row.greenlight.note, `${greenlightPath}.note`);
+      }
+      contractById.set(row.id, row);
+    });
+
+    data.checkpoints.forEach((row, index) => {
+      const path = `$.checkpoints[${index}]`;
+      if (!object(row, path, ['id', 'projectId', 'contractId', 'title', 'status', 'evidence', 'evidenceClass', 'createdAt'])) return;
+      id(row.id, `${path}.id`); unique([row], path, recordIds); allIds.add(row.id);
+      id(row.projectId, `${path}.projectId`); if (!projectById.has(row.projectId)) add(`${path}.projectId`, 'project is missing from bundle');
+      id(row.contractId, `${path}.contractId`, true);
+      if (row.contractId) {
+        const contract = contractById.get(row.contractId);
+        if (!contract) add(`${path}.contractId`, 'contract is missing from bundle');
+        else if (contract.projectId !== row.projectId) add(`${path}.contractId`, 'contract belongs to another project');
+      }
+      string(row.title, `${path}.title`, { min: 1, max: 160 }); enumValue(row.status, `${path}.status`, checkpointStatuses); stringList(row.evidence, `${path}.evidence`, 1000); evidence(row.evidenceClass, `${path}.evidenceClass`); dateTime(row.createdAt, `${path}.createdAt`);
+    });
+
+    data.events.forEach((row, index) => {
+      const path = `$.events[${index}]`;
+      if (!object(row, path, ['id', 'type', 'entityType', 'entityId', 'summary', 'evidenceClass', 'at'])) return;
+      id(row.id, `${path}.id`); if (allIds.has(row.id)) add(`${path}.id`, `duplicate ID ${row.id}`); allIds.add(row.id);
+      enumValue(row.type, `${path}.type`, eventTypes); enumValue(row.entityType, `${path}.entityType`, entityTypes); id(row.entityId, `${path}.entityId`, true); shortText(row.summary, `${path}.summary`); evidence(row.evidenceClass, `${path}.evidenceClass`); dateTime(row.at, `${path}.at`);
+    });
+
+    const attachmentIds = new Set();
+    data.attachments.forEach((item, index) => {
+      const path = `$.attachments[${index}]`;
+      if (!object(item, path, ['blobId', 'fileName', 'mediaType', 'byteSize', 'sha256', 'base64'])) return;
+      id(item.blobId, `${path}.blobId`);
+      if (attachmentIds.has(item.blobId)) add(`${path}.blobId`, 'duplicate attachment blob ID'); attachmentIds.add(item.blobId);
+      string(item.fileName, `${path}.fileName`, { min: 1, max: 255 }); string(item.mediaType, `${path}.mediaType`, { max: 120 });
+      if (!Number.isInteger(item.byteSize) || item.byteSize < 0 || item.byteSize > MAX_FILE_BYTES) add(`${path}.byteSize`, 'expected integer from 0 through 3 MiB');
+      if (item.sha256 !== null && (typeof item.sha256 !== 'string' || !SHA_PATTERN.test(item.sha256))) add(`${path}.sha256`, 'expected null or lowercase SHA-256 hex');
+      string(item.base64, `${path}.base64`, { max: 4194304 });
+      if (typeof item.base64 === 'string') {
+        if (!BASE64_PATTERN.test(item.base64)) add(`${path}.base64`, 'invalid Base64 encoding');
+        const padding = item.base64.endsWith('==') ? 2 : item.base64.endsWith('=') ? 1 : 0;
+        const decodedLength = Math.floor(item.base64.length * 3 / 4) - padding;
+        if (decodedLength !== item.byteSize) add(`${path}.base64`, 'decoded byte length does not match byteSize');
+      }
+      const artifact = data.artifacts.find((row) => row && row.blobId === item.blobId);
+      if (!artifact) add(path, 'attachment does not belong to an artifact');
+      else {
+        if (artifact.byteSize !== item.byteSize) add(`${path}.byteSize`, 'does not match its artifact');
+        if (artifact.sha256 && item.sha256 && artifact.sha256 !== item.sha256) add(`${path}.sha256`, 'does not match its artifact');
+      }
+    });
+    return errors;
+  }
+
+  globalThis.KaelBundleValidation = Object.freeze({ validateBundle });
+})();
