@@ -19,6 +19,7 @@
   let noticeDismissed = false;
   let dialogCleanup = null;
   let flightCheckProjectId = '';
+  let flightCheckArtifactId = '';
   let flightCheckResult = null;
 
   const now = () => new Date().toISOString();
@@ -485,8 +486,9 @@
     const selected = flightCheckResult && flightCheckResult.projectId === flightCheckProjectId ? flightCheckResult : null;
     const projectOptions = manifest.projects.map((project) => `<option value="${escapeHtml(project.id)}" ${project.id === flightCheckProjectId ? 'selected' : ''}>${escapeHtml(project.title)} · ${isDemo(project) ? 'illustrative' : evidenceClass(project) === 'IMPORTED_UNVERIFIED' ? 'imported/unverified' : 'local record'}</option>`).join('');
     const badge = (state) => `<span class="flight-state ${escapeHtml(String(state).toLowerCase().replaceAll('_', '-'))}">${escapeHtml(state)}</span>`;
-    const checkRows = selected ? `<section class="panel flight-results"><div class="panel-head"><h2>Local record check · ${escapeHtml(selected.projectTitle)}</h2>${badge(selected.outcome)}</div><p class="flight-summary">${escapeHtml(selected.summary)}</p><div class="flight-check-grid">${selected.checks.map((check) => `<article class="flight-check-row"><div>${badge(check.state)}<strong>${escapeHtml(check.title)}</strong></div><p>${escapeHtml(check.detail)}</p><small>Evidence class: ${escapeHtml(check.evidenceClass)}${check.sourceIds?.length ? ` · Records: ${escapeHtml(check.sourceIds.join(', '))}` : ''}</small></article>`).join('')}</div><div class="flight-footer"><span>Mode: OFFLINE_LOCAL_RECORD_EVALUATION · no server, runtime, or agent request</span><button class="button button-outline" id="export-flightcheck" type="button">Export this local check</button></div></section>`
+    const checkRowsBase = selected ? `<section class="panel flight-results"><div class="panel-head"><h2>Local record check · ${escapeHtml(selected.projectTitle)}</h2>${badge(selected.outcome)}</div><p class="flight-summary">${escapeHtml(selected.summary)}</p><div class="flight-check-grid">${selected.checks.map((check) => `<article class="flight-check-row"><div>${badge(check.state)}<strong>${escapeHtml(check.title)}</strong></div><p>${escapeHtml(check.detail)}</p><small>Evidence class: ${escapeHtml(check.evidenceClass)}${check.sourceIds?.length ? ` · Records: ${escapeHtml(check.sourceIds.join(', '))}` : ''}</small></article>`).join('')}</div><div class="flight-footer"><span>Mode: OFFLINE_LOCAL_RECORD_EVALUATION · no server, runtime, or agent request</span><button class="button button-outline" id="export-flightcheck" type="button">Export this local check</button></div></section>`
       : `<section class="panel flight-empty"><div class="panel-head"><h2>Project / contract / evidence check</h2>${badge('NOT_RUN')}</div><p>Choose a project you maintain in this browser, then run a local structural check. No project is selected automatically, and no live status is inferred.</p></section>`;
+    const checkRows = selected ? `${checkRowsBase}${renderWasmReceiptCheck(selected.wasmReceiptCheck)}` : checkRowsBase;
     const order = plan.recommendedOrder.map((id) => plan.slices.find((slice) => slice.id === id)).filter(Boolean);
     const receiptBackedCount = order.filter((slice) => core.resolveImplementationStatus(slice, receiptVerifier) === 'RECEIPT_BACKED').length;
     const sliceRows = order.map((slice, index) => {
@@ -499,11 +501,40 @@
     return `${pageHeading('OFFLINE ONLY · LOCAL RECORDS', 'Flight-check & workboard', 'A dependency-ordered map of the twelve proposed slices, plus a local structural review of one selected project. A slice leaves NOT_RUN only when a ledger receipt verifies; no ledger is connected here.', actions)}<div class="flight-boundary"><strong>Boundary:</strong> This browser does not call Hearthlands, open a room, dispatch an agent, execute WASM/WASI, or probe a runtime. Local greenlights and file hashes are not server approval, proof of authorship, or proof of execution.</div><section class="panel flight-picker"><div class="panel-head"><h2>Choose a project for local review</h2><span class="subtle">No automatic fallback</span></div><div class="flight-picker-body"><label for="flightcheck-project">Project record</label><select id="flightcheck-project"><option value="">Choose one explicit local project</option>${projectOptions}</select><span class="footnote">Pick any maintained project to inspect its linked contracts, artifacts, and checkpoints. Demo projects remain labeled illustrative.</span></div></section>${planErrors.length ? `<div class="flight-error">Plan validation found ${planErrors.length} issue(s): ${planErrors.map(escapeHtml).join(' · ')}</div>` : ''}${checkRows}<section class="flight-gate panel"><div class="panel-head"><h2>Precondition before live integration</h2><span class="subtle">Separate from the twelve proposed slices</span></div>${gate}</section><section class="panel workboard-panel"><div class="panel-head"><div><h2>Recommended dependency order</h2><p>Proposed sequencing only; the source prompt does not establish implementation status.</p></div><span class="subtle">${order.length} slices · ${receiptBackedCount} receipt-backed</span></div><div class="slice-list">${sliceRows}</div></section><section class="panel source-panel"><div class="panel-head"><h2>Technical references informing the plan</h2><span class="subtle">Sources opened · not project test evidence</span></div><ul>${sources}</ul></section>`;
   }
 
+  function renderWasmReceiptCheck(check) {
+    if (!check) return '';
+    const receipt = check.receipt || check.envelope?.receipt || check.receiptClaim?.receipt || null;
+    const isLocalReceipt = ['PARSE_ONLY_PASS', 'PARSE_ONLY_FAIL'].includes(check.state) && check.evidenceClass === 'OBSERVED_LOCAL';
+    const findings = receipt?.findings?.length ? receipt.findings.map((item) => `${item.code}: ${item.detail}`).join('\n') : receipt ? 'No structural findings.' : 'No locally verified receipt.';
+    const claimLabel = isLocalReceipt ? receipt?.receiptId || 'missing ID'
+      : check.receiptClaim ? `${check.receiptClaim.evidenceClass === 'IMPORTED_UNVERIFIED' ? 'Imported claim' : 'Prior receipt claim (not reused)'} · ${check.receiptClaim.receipt?.receiptId || 'missing ID'} · ${check.receiptClaim.evidenceClass}`
+        : 'No verified receipt';
+    const receiptJsonLabel = isLocalReceipt ? 'Canonical receipt JSON' : 'Unverified receipt claim JSON';
+    return `<section class="panel local-receipt-panel"><div class="panel-head"><h2>Selected .wasm parse-only receipt</h2><span class="flight-state ${escapeHtml(String(check.state).toLowerCase().replaceAll('_', '-'))}">${escapeHtml(check.state)}</span></div><p>${escapeHtml(check.detail || 'No local parse check was run.')}</p><dl><dt>Project / artifact</dt><dd>${escapeHtml(check.projectId || 'none')} / ${escapeHtml(check.artifactId || 'none')}</dd><dt>Evidence class</dt><dd>${escapeHtml(check.evidenceClass || 'NOT_RUN')}</dd><dt>Byte integrity</dt><dd>${escapeHtml(check.byteIntegrity || 'NOT_RUN')} · separate from the project’s generic digest-only check</dd><dt>Receipt</dt><dd>${escapeHtml(claimLabel)}</dd>${isLocalReceipt ? `<dt>Artifact SHA-256</dt><dd>${escapeHtml(receipt.artifactSha256)}</dd><dt>Bytes / checker</dt><dd>${receipt.sizeBytes} · ${escapeHtml(receipt.checkId)}@${escapeHtml(receipt.checkVersion)}</dd>` : ''}<dt>Previous claim</dt><dd>${escapeHtml(check.priorEnvelopeDisposition || 'NONE')}</dd></dl>${receipt ? `<h3>Checker findings</h3><pre>${escapeHtml(findings)}</pre><details><summary>${receiptJsonLabel}</summary><pre>${escapeHtml(JSON.stringify(receipt, null, 2))}</pre></details>` : ''}<p class="footnote">PARSE_ONLY describes the named structural checker only. It does not instantiate or execute the module, prove authorship, or establish review, authorization, or sandboxing.</p></section>`;
+  }
+
+  function renderFlightCheckArtifactPicker() {
+    const candidates = flightCheckProjectId ? manifest.artifacts.filter((artifact) => artifact.projectId === flightCheckProjectId
+      && artifact.evidenceClass !== 'ILLUSTRATIVE_DEMO'
+      && ['local-file', 'imported'].includes(artifact.sourceType)
+      && /\.wasm$/i.test(String(artifact.fileName || ''))) : [];
+    const options = candidates.map((artifact) => `<option value="${escapeHtml(artifact.id)}" ${artifact.id === flightCheckArtifactId ? 'selected' : ''}>${escapeHtml(artifact.title)} · ${escapeHtml(artifact.fileName || '.wasm')} · ${artifact.sourceType === 'imported' ? 'imported/unverified' : 'local file'}</option>`).join('');
+    return `<div class="flight-artifact-picker"><label for="flightcheck-artifact">.wasm artifact record</label><select id="flightcheck-artifact" ${candidates.length ? '' : 'disabled'}><option value="">${flightCheckProjectId ? 'Choose one explicit .wasm artifact' : 'Choose a project first'}</option>${options}</select><span class="footnote">Only a non-demo .wasm artifact linked to the selected project is eligible. Missing bytes remain NOT_RUN.</span></div>`;
+  }
+
   async function runLocalFlightCheck() {
     if (!flightCheckProjectId || !byId('projects', flightCheckProjectId)) { toast('Choose one explicit local project first.', true); return; }
     const localArtifactChecks = {};
     const selectedArtifacts = manifest.artifacts.filter((artifact) => artifact.projectId === flightCheckProjectId);
+    const selectedArtifact = byId('artifacts', flightCheckArtifactId) ?? null;
+    const project = byId('projects', flightCheckProjectId);
+    let wasmReceiptCheck = { projectId: flightCheckProjectId, artifactId: flightCheckArtifactId || null, mode: 'PARSE_ONLY', state: 'NOT_RUN', evidenceClass: 'NOT_RUN', byteIntegrity: 'NOT_RUN', detail: 'Choose one explicit non-demo .wasm artifact before running its parse-only check.' };
+    if (selectedArtifact) {
+      const blob = selectedArtifact.blobId ? await getBlob(selectedArtifact.blobId) : null;
+      wasmReceiptCheck = await globalThis.KaelWasmReceiptBridge.inspectSelectedWasmArtifact({ projectId: flightCheckProjectId, project, artifact: selectedArtifact, blob });
+    }
     for (const artifact of selectedArtifacts) {
+      if (artifact.id === flightCheckArtifactId) continue;
       if (artifact.evidenceClass === 'ILLUSTRATIVE_DEMO' || artifact.evidenceClass === 'IMPORTED_UNVERIFIED') continue;
       if (artifact.sourceType !== 'local-file') continue;
       if (!artifact.blobId) { localArtifactChecks[artifact.id] = { state: 'GAP', evidenceClass: 'OBSERVED_LOCAL', detail: `${artifact.title}: local-file record has no local byte reference.` }; continue; }
@@ -516,13 +547,21 @@
         ? { state: 'PASS_LOCAL', evidenceClass: 'OBSERVED_LOCAL', detail: `${artifact.title}: SHA-256 matches bytes currently held in this browser. This says nothing about authorship or execution.` }
         : { state: 'BLOCKED', evidenceClass: 'OBSERVED_LOCAL', detail: `${artifact.title}: SHA-256 mismatch for bytes currently held in this browser.` };
     }
-    flightCheckResult = globalThis.KaelFlightCheck.projectFlightCheck(manifest, flightCheckProjectId, localArtifactChecks);
+    const beforeReceiptSave = clone(manifest);
+    if (wasmReceiptCheck.envelope && selectedArtifact) {
+      selectedArtifact.wasmReceipt = wasmReceiptCheck.envelope;
+      if (!await saveManifest()) {
+        manifest = beforeReceiptSave;
+        wasmReceiptCheck = { ...wasmReceiptCheck, persistenceStatus: 'NOT_SAVED', detail: `${wasmReceiptCheck.detail} The verified receipt could not be persisted to browser storage.` };
+      } else wasmReceiptCheck = { ...wasmReceiptCheck, persistenceStatus: 'SAVED_LOCAL' };
+    }
+    flightCheckResult = globalThis.KaelFlightCheck.projectFlightCheck(manifest, flightCheckProjectId, localArtifactChecks, { selectedArtifactId: flightCheckArtifactId || null, wasmReceiptCheck });
     render();
   }
 
   function exportFlightCheck() {
     if (!flightCheckResult || flightCheckResult.projectId !== flightCheckProjectId) { toast('Run a local record check before exporting.', true); return; }
-    const report = { format: 'hearthlands-kael-flightcheck-result', version: 1, generatedAt: now(), evidenceClass: 'OBSERVED_LOCAL', planFormat: globalThis.KaelFlightPlan.format, planVersion: globalThis.KaelFlightPlan.version, result: flightCheckResult, disclaimer: 'Offline record-shape evaluation only. Live authorization, runtime execution, agent dispatch, independent review, and service state remain NOT_RUN.' };
+    const report = { format: 'hearthlands-kael-flightcheck-result', version: 1, generatedAt: now(), evidenceClass: 'OBSERVED_LOCAL', artifactBytesIncluded: false, planFormat: globalThis.KaelFlightPlan.format, planVersion: globalThis.KaelFlightPlan.version, result: flightCheckResult, disclaimer: 'This Flight-check JSON contains receipt metadata, not artifact bytes. A copied receipt is an unverified claim until matching bytes are available and checked; absent bytes remain IMPORTED_UNVERIFIED / NOT_RUN. Offline record-shape evaluation only. Live authorization, runtime execution, agent dispatch, independent review, and service state remain NOT_RUN.' };
     downloadBlob(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }), `hearthlands-local-flightcheck-${safeFilename(flightCheckResult.projectTitle)}-${new Date().toISOString().slice(0, 10)}.json`);
     toast('Downloaded the local findings ledger. It contains no live status or agent action.');
   }
@@ -554,6 +593,7 @@
     $('#nav-contract-count').textContent = String(manifest.contracts.length);
     root.setAttribute('aria-busy', 'false');
     root.innerHTML = ({ overview: renderOverview, projects: renderProjects, artifacts: renderArtifacts, contracts: renderContracts, checkpoints: renderCheckpoints, flightcheck: renderFlightCheck })[currentView]();
+    if (currentView === 'flightcheck') $('#flightcheck-project')?.closest('.flight-picker-body')?.insertAdjacentHTML('beforeend', renderFlightCheckArtifactPicker());
   }
 
   function openDialog(title, content, eyebrow = 'LOCAL WORKBENCH') {
@@ -795,6 +835,10 @@
       }
       const importedProjects = imported.projects.map((row) => ({ ...row, id: remap.get(row.id), evidenceClass: 'IMPORTED_UNVERIFIED' }));
       const importedArtifacts = imported.artifacts.map((row) => ({ ...row, id: remap.get(row.id), projectId: row.projectId ? remap.get(row.projectId) : null, blobId: row.blobId ? (blobRemap.get(row.blobId) ?? null) : null, sourceType: 'imported', evidenceClass: 'IMPORTED_UNVERIFIED' }));
+      for (let index = 0; index < importedArtifacts.length; index++) {
+        const source = imported.artifacts[index];
+        if (source.wasmReceipt) importedArtifacts[index].wasmReceipt = globalThis.KaelWasmReceiptBridge.importLocalWasmReceiptClaim(source.wasmReceipt, importedArtifacts[index].projectId, importedArtifacts[index].id);
+      }
       const importedContracts = imported.contracts.map((row) => ({ ...row, id: remap.get(row.id), projectId: remap.get(row.projectId), status: 'draft', evidenceClass: 'IMPORTED_UNVERIFIED', greenlight: globalThis.KaelContractIntegrity.clearedGreenlight(row.greenlight?.status === 'given_local' ? `Imported prior local greenlight (${row.greenlight.at || 'date unknown'}); not re-authorized here.` : 'Imported; human greenlight not given in this browser.') }));
       for (const contract of importedContracts) contract.contentSha256 = await globalThis.KaelContractIntegrity.contentSha256(contract);
       const importedCheckpoints = imported.checkpoints.map((row) => ({ ...row, id: remap.get(row.id), projectId: remap.get(row.projectId), contractId: row.contractId ? remap.get(row.contractId) : null, status: 'planned', evidenceClass: 'IMPORTED_UNVERIFIED', evidence: [...(row.evidence ?? []), 'Imported note; not independently verified.'] }));
@@ -851,7 +895,8 @@
     if (event.target.id === 'artifact-file-input') { handleFileSelection(event.target.files?.[0]); event.target.value = ''; }
     if (event.target.id === 'wasm-file-input') { await inspectWasmSelection(event.target.files?.[0]); event.target.value = ''; }
     if (event.target.id === 'import-input') await importBundleFile(event.target.files?.[0]);
-    if (event.target.id === 'flightcheck-project') { flightCheckProjectId = event.target.value; flightCheckResult = null; render(); }
+    if (event.target.id === 'flightcheck-project') { flightCheckProjectId = event.target.value; flightCheckArtifactId = ''; flightCheckResult = null; render(); }
+    if (event.target.id === 'flightcheck-artifact') { flightCheckArtifactId = event.target.value; flightCheckResult = null; render(); }
   });
   document.addEventListener('dragover', (event) => { if (event.target.closest('#artifact-dropzone')) { event.preventDefault(); $('#artifact-dropzone')?.classList.add('drag-over'); } });
   document.addEventListener('dragleave', (event) => { if (event.target.closest('#artifact-dropzone')) $('#artifact-dropzone')?.classList.remove('drag-over'); });

@@ -60,6 +60,35 @@
         seen.add(row.id);
       }
     });
+    const wasmReceiptEnvelope = (value, path, artifact) => {
+      const envelopeKeys = ['format', 'version', 'projectId', 'artifactId', 'evidenceClass', 'mode', 'outcome', 'receipt'];
+      if (!object(value, path, envelopeKeys)) return;
+      if (value.format !== 'hearthlands-kael-local-wasm4-receipt' || value.version !== 1) add(path, 'unsupported local WASM receipt format/version');
+      id(value.projectId, `${path}.projectId`); id(value.artifactId, `${path}.artifactId`);
+      if (value.projectId !== artifact.projectId || value.artifactId !== artifact.id) add(path, 'receipt project/artifact association does not match its artifact record');
+      enumValue(value.evidenceClass, `${path}.evidenceClass`, ['OBSERVED_LOCAL', 'IMPORTED_UNVERIFIED']);
+      if (value.mode !== 'PARSE_ONLY') add(`${path}.mode`, 'expected PARSE_ONLY');
+      enumValue(value.outcome, `${path}.outcome`, ['PARSE_ONLY_PASS', 'PARSE_ONLY_FAIL']);
+      const receiptPath = `${path}.receipt`;
+      const receiptKeys = ['artifactSha256', 'sizeBytes', 'checkId', 'checkVersion', 'result', 'findings', 'logSha256', 'toolkitHead', 'recorderPrincipal', 'receiptId'];
+      if (!object(value.receipt, receiptPath, receiptKeys)) return;
+      for (const key of ['artifactSha256', 'logSha256', 'receiptId']) string(value.receipt[key], `${receiptPath}.${key}`, { pattern: SHA_PATTERN });
+      if (!Number.isInteger(value.receipt.sizeBytes) || value.receipt.sizeBytes < 0 || value.receipt.sizeBytes > MAX_FILE_BYTES) add(`${receiptPath}.sizeBytes`, 'expected integer from 0 through 3 MiB');
+      if (value.receipt.checkId !== 'wasm4-parse') add(`${receiptPath}.checkId`, 'expected wasm4-parse');
+      string(value.receipt.checkVersion, `${receiptPath}.checkVersion`, { min: 1, max: 60 });
+      enumValue(value.receipt.result, `${receiptPath}.result`, ['PASS', 'FAIL']);
+      if (!Array.isArray(value.receipt.findings)) add(`${receiptPath}.findings`, 'expected array');
+      else {
+        if (value.receipt.findings.length > 10000) add(`${receiptPath}.findings`, 'more than 10,000 items');
+        value.receipt.findings.forEach((finding, findingIndex) => {
+          const findingPath = `${receiptPath}.findings[${findingIndex}]`;
+          if (object(finding, findingPath, ['code', 'detail'])) { string(finding.code, `${findingPath}.code`, { min: 1, max: 100 }); string(finding.detail, `${findingPath}.detail`, { max: 2000 }); }
+        });
+      }
+      if (value.receipt.toolkitHead !== 'NOT_RECORDED' || value.receipt.recorderPrincipal !== 'local-workbench-browser-unattributed') add(receiptPath, 'receipt recorder options do not match the browser-local unattributed contract');
+      const expectedOutcome = value.receipt.result === 'PASS' ? 'PARSE_ONLY_PASS' : 'PARSE_ONLY_FAIL';
+      if (value.outcome !== expectedOutcome) add(path, 'receipt outcome does not match canonical result');
+    };
 
     if (!object(data, '$', ['format', 'version', 'exportedAt', 'evidenceClass', 'projects', 'artifacts', 'contracts', 'checkpoints', 'events', 'attachments'])) return errors;
     enumValue(data.format, '$.format', ['hearthlands-kael-workbench']);
@@ -88,7 +117,8 @@
 
     data.artifacts.forEach((row, index) => {
       const path = `$.artifacts[${index}]`;
-      if (!object(row, path, ['id', 'title', 'kind', 'projectId', 'summary', 'sourceType', 'evidenceClass', 'fileName', 'mediaType', 'byteSize', 'sha256', 'tags', 'createdAt', 'blobId'])) return;
+      const artifactFields = ['id', 'title', 'kind', 'projectId', 'summary', 'sourceType', 'evidenceClass', 'fileName', 'mediaType', 'byteSize', 'sha256', 'tags', 'createdAt', 'blobId'];
+      if (!object(row, path, artifactFields, [...artifactFields, 'wasmReceipt'])) return;
       id(row.id, `${path}.id`); unique([row], path, recordIds); allIds.add(row.id);
       string(row.title, `${path}.title`, { min: 1, max: 160 }); enumValue(row.kind, `${path}.kind`, artifactKinds);
       id(row.projectId, `${path}.projectId`, true); if (row.projectId && !projectById.has(row.projectId)) add(`${path}.projectId`, 'project is missing from bundle');
@@ -98,6 +128,7 @@
       if (!Number.isInteger(row.byteSize) || row.byteSize < 0 || row.byteSize > MAX_FILE_BYTES) add(`${path}.byteSize`, 'expected integer from 0 through 3 MiB');
       if (row.sha256 !== null && (typeof row.sha256 !== 'string' || !SHA_PATTERN.test(row.sha256))) add(`${path}.sha256`, 'expected null or lowercase SHA-256 hex');
       tags(row.tags, `${path}.tags`); dateTime(row.createdAt, `${path}.createdAt`); id(row.blobId, `${path}.blobId`, true);
+      if (Object.hasOwn(row, 'wasmReceipt')) wasmReceiptEnvelope(row.wasmReceipt, `${path}.wasmReceipt`, row);
     });
 
     data.contracts.forEach((row, index) => {

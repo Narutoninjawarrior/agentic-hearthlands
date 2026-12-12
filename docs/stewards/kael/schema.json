@@ -47,8 +47,38 @@
         "mediaType": { "type": "string", "maxLength": 120 }, "byteSize": { "type": "integer", "minimum": 0, "maximum": 3145728 },
         "sha256": { "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^[a-f0-9]{64}$" }] },
         "tags": { "$ref": "#/$defs/tags" }, "createdAt": { "type": "string", "format": "date-time" },
-        "blobId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id" }] }
+        "blobId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id" }] },
+        "wasmReceipt": { "$ref": "#/$defs/localWasmReceiptEnvelope" }
       }
+    },
+    "localWasmReceiptEnvelope": {
+      "type": "object", "additionalProperties": false,
+      "required": ["format", "version", "projectId", "artifactId", "evidenceClass", "mode", "outcome", "receipt"],
+      "properties": {
+        "format": { "const": "hearthlands-kael-local-wasm4-receipt" }, "version": { "const": 1 },
+        "projectId": { "$ref": "#/$defs/id" }, "artifactId": { "$ref": "#/$defs/id" },
+        "evidenceClass": { "enum": ["OBSERVED_LOCAL", "IMPORTED_UNVERIFIED"] }, "mode": { "const": "PARSE_ONLY" },
+        "outcome": { "enum": ["PARSE_ONLY_PASS", "PARSE_ONLY_FAIL"] },
+        "receipt": {
+          "type": "object", "additionalProperties": false,
+          "required": ["artifactSha256", "sizeBytes", "checkId", "checkVersion", "result", "findings", "logSha256", "toolkitHead", "recorderPrincipal", "receiptId"],
+          "properties": {
+            "artifactSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }, "sizeBytes": { "type": "integer", "minimum": 0, "maximum": 3145728 },
+            "checkId": { "const": "wasm4-parse" }, "checkVersion": { "type": "string", "minLength": 1, "maxLength": 60 },
+            "result": { "enum": ["PASS", "FAIL"] },
+            "findings": { "type": "array", "maxItems": 10000, "items": { "type": "object", "additionalProperties": false, "required": ["code", "detail"], "properties": { "code": { "type": "string", "minLength": 1, "maxLength": 100 }, "detail": { "type": "string", "maxLength": 2000 } } } },
+            "logSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }, "toolkitHead": { "const": "NOT_RECORDED" },
+            "recorderPrincipal": { "const": "local-workbench-browser-unattributed" }, "receiptId": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+          }
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "receipt": { "properties": { "result": { "const": "PASS" } }, "required": ["result"] } }, "required": ["receipt"] },
+          "then": { "properties": { "outcome": { "const": "PARSE_ONLY_PASS" } } } },
+        { "if": { "properties": { "receipt": { "properties": { "result": { "const": "FAIL" } }, "required": ["result"] } }, "required": ["receipt"] },
+          "then": { "properties": { "outcome": { "const": "PARSE_ONLY_FAIL" } } }
+        }
+      ]
     },
     "greenlight": {
       "type": "object", "additionalProperties": false,

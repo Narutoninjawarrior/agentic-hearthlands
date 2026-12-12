@@ -75,6 +75,8 @@ try {
 if (schema) {
   if (schema.$schema === 'https://json-schema.org/draft/2020-12/schema' && schema.type === 'object') pass('schema declares Draft 2020-12 object format');
   else fail('schema draft/type declaration is missing or unexpected');
+  if (schema.$defs?.localWasmReceiptEnvelope?.additionalProperties === false && schema.$defs?.artifact?.properties?.wasmReceipt?.$ref === '#/$defs/localWasmReceiptEnvelope') pass('bundle schema allows only the closed optional WASM receipt envelope');
+  else fail('bundle schema is missing a closed optional local WASM receipt envelope');
   for (const key of ['projects', 'artifacts', 'contracts', 'checkpoints', 'events', 'attachments']) {
     if (schema.required?.includes(key) && schema.properties?.[key]) pass(`schema requires ${key}`);
     else fail(`schema does not require/define ${key}`);
@@ -98,6 +100,8 @@ if (workboardSchema && workboardPlan) {
   const planErrors = flightCheck?.validatePlan(workboardPlan) ?? ['flight-check engine unavailable'];
   if (planErrors.length) planErrors.forEach((error) => fail(`workboard semantic validation: ${error}`));
   else pass('workboard dependency graph is acyclic and ordered, with all implementation statuses NOT_RUN');
+  if (workboardPlan.slices.length === 12 && workboardPlan.slices.every((slice) => slice.implementationStatus === 'NOT_RUN') && workboardPlan.source.implementationStatus === 'NOT_RUN') pass('all twelve roadmap implementation statuses and the source remain NOT_RUN');
+  else fail('a roadmap implementation status changed from NOT_RUN');
   const generatedContext = {};
   try {
     runInNewContext(read('workboard-plan.generated.js'), generatedContext);
@@ -177,6 +181,7 @@ if (schema && data) {
 const html = read('index.html');
 const js = read('app.js');
 const intakeSource = read('cartridge-intake.mjs');
+const wasmReceiptSource = read('local-wasm-receipt.mjs');
 const contractIntegritySource = read('contract-integrity.js');
 const validatorSource = read('bundle-validation.js');
 const flightCoreSource = read('flight-check-core.js');
@@ -187,9 +192,11 @@ if (html.includes('styles.css') && html.includes('bundle-validation.js') && html
 const csp = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/i)?.[1];
 if (csp === "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'") pass('strict local-only CSP matches the requested source policy'); else fail('strict CSP is missing or has an unexpected policy');
 if (/style\s*=|\.style\./i.test(`${html}\n${js}`)) fail('application creates or contains inline styles blocked by the strict CSP'); else pass('application has no inline style attributes or style-property writes');
-if (/https?:\/\//i.test(`${html}\n${js}\n${validatorSource}\n${flightCoreSource}\n${css}`) || /@import\s/i.test(css)) fail('application assets contain an external URL/import; inspect network boundary'); else pass('application assets contain no external URL/import/dependency');
-if (/fetch\s*\(|XMLHttpRequest|WebSocket\s*\(|EventSource\s*\(/.test(`${js}\n${intakeSource}\n${contractIntegritySource}\n${validatorSource}\n${flightCoreSource}\n${generatedPlanSource}`)) fail('application JavaScript includes a network-capable API; review local-only claim'); else pass('application JavaScript has no fetch/XHR/WebSocket/EventSource calls');
+if (/https?:\/\//i.test(`${html}\n${js}\n${intakeSource}\n${wasmReceiptSource}\n${validatorSource}\n${flightCoreSource}\n${css}`) || /@import\s/i.test(css)) fail('application assets contain an external URL/import; inspect network boundary'); else pass('application assets contain no external URL/import/dependency');
+if (/fetch\s*\(|XMLHttpRequest|WebSocket\s*\(|EventSource\s*\(/.test(`${js}\n${intakeSource}\n${wasmReceiptSource}\n${contractIntegritySource}\n${validatorSource}\n${flightCoreSource}\n${generatedPlanSource}`)) fail('application JavaScript includes a network-capable API; review local-only claim'); else pass('application JavaScript has no fetch/XHR/WebSocket/EventSource calls');
+if (/WebAssembly\.(?:instantiate|compile|compileStreaming|instantiateStreaming)|new\s+WebAssembly\./.test(`${js}\n${intakeSource}\n${wasmReceiptSource}`)) fail('receipt path contains a runtime/instantiation call outside parse-only scope'); else pass('receipt path contains no WASM/WASI instantiation or runtime execution');
 if (js.includes('wasm-intake-dropzone') && js.includes('KaelCartridgeIntake.inspect') && js.includes('LOCAL RECEIPT') && js.includes('PARSE ONLY')) pass('dedicated .wasm drop zone calls the shared checker and labels receipts local/parse-only'); else fail('browser WASM intake path is missing or does not preserve its boundary label');
+if (js.includes('renderFlightCheckArtifactPicker') && js.includes('selectedArtifactId: flightCheckArtifactId') && js.includes('KaelWasmReceiptBridge.inspectSelectedWasmArtifact') && js.includes('exportFlightCheck')) pass('Flight-check binds an explicitly selected artifact receipt and exposes JSON export'); else fail('selected-artifact receipt is not wired through Flight-check and export');
 if (js.includes('core.validatePlan(plan, { verifyLedgerReceipt: receiptVerifier })') && js.includes('core.resolveImplementationStatus(slice, receiptVerifier)') && js.includes('receiptBackedCount')) pass('workboard validates and counts status only through an optional receipt verifier'); else fail('workboard status UI bypasses or omits receipt verification');
 if (!/api\/(relay|hearth)/i.test(js) && /No f88|does not contact a network endpoint|No API/i.test(readme)) pass('README boundary claim matches app source'); else fail('f88/network integration boundary needs review');
 if (!/indexedDB/i.test(js)) fail('browser persistence does not mention IndexedDB'); else pass('browser-local IndexedDB persistence path is present');

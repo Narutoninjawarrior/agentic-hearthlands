@@ -112,18 +112,30 @@
     return typeof verifyLedgerReceipt === 'function' && verifyLedgerReceipt(slice.implementationReceiptId, slice) === true ? 'RECEIPT_BACKED' : 'NOT_RUN';
   }
 
-  function projectFlightCheck(bundle, projectId, localArtifactChecks = {}) {
+  function projectFlightCheck(bundle, projectId, localArtifactChecks = {}, { selectedArtifactId = null, wasmReceiptCheck = null } = {}) {
     const projects = Array.isArray(bundle?.projects) ? bundle.projects : [];
     const artifacts = Array.isArray(bundle?.artifacts) ? bundle.artifacts : [];
     const contracts = Array.isArray(bundle?.contracts) ? bundle.contracts : [];
     const checkpoints = Array.isArray(bundle?.checkpoints) ? bundle.checkpoints : [];
     const project = find(projects, projectId);
     const checks = [];
+    const notRunWasmReceipt = { projectId: projectId || null, artifactId: selectedArtifactId, mode: 'PARSE_ONLY', state: 'NOT_RUN', evidenceClass: 'NOT_RUN', byteIntegrity: 'NOT_RUN', detail: 'No explicitly selected project-linked .wasm artifact was checked.' };
 
     if (!project) {
       checks.push(makeCheck('project-anchor', 'Selected project record', 'GAP', 'NOT_RUN', 'Choose an existing local project record; no project is inferred from a room name, path, or fallback.', []));
       checks.push(...ALWAYS_NOT_RUN.map((item) => makeCheck(item.id, item.title, 'NOT_RUN', 'NOT_RUN', item.detail)));
-      return Object.freeze({ projectId: projectId || null, projectTitle: null, mode: 'OFFLINE_LOCAL_RECORD_EVALUATION', outcome: 'PROJECT_NOT_SELECTED', checks, liveStatus: 'NOT_RUN', executionStatus: 'NOT_RUN', summary: 'Select a local project to inspect its saved record shape. This is not an execution or authorization decision.' });
+      return Object.freeze({ projectId: projectId || null, projectTitle: null, mode: 'OFFLINE_LOCAL_RECORD_EVALUATION', outcome: 'PROJECT_NOT_SELECTED', checks, wasmReceiptCheck: notRunWasmReceipt, liveStatus: 'NOT_RUN', executionStatus: 'NOT_RUN', summary: 'Select a local project to inspect its saved record shape. This is not an execution or authorization decision.' });
+    }
+
+    const selectedArtifact = find(artifacts, selectedArtifactId);
+    let boundWasmReceiptCheck = notRunWasmReceipt;
+    if (selectedArtifactId && (!selectedArtifact || selectedArtifact.projectId !== projectId || project.evidenceClass === 'ILLUSTRATIVE_DEMO'
+      || selectedArtifact.evidenceClass === 'ILLUSTRATIVE_DEMO' || !['local-file', 'imported'].includes(selectedArtifact.sourceType) || !/\.wasm$/i.test(String(selectedArtifact.fileName ?? '')))) {
+      boundWasmReceiptCheck = { ...notRunWasmReceipt, state: 'GAP', evidenceClass: 'OBSERVED_LOCAL', detail: 'Selected record is missing, illustrative, not a .wasm local/imported file, or belongs to a different project; no receipt claim was used.' };
+    } else if (selectedArtifactId && wasmReceiptCheck) {
+      boundWasmReceiptCheck = wasmReceiptCheck.projectId === projectId && wasmReceiptCheck.artifactId === selectedArtifactId
+        ? wasmReceiptCheck
+        : { ...notRunWasmReceipt, state: 'GAP', evidenceClass: 'OBSERVED_LOCAL', detail: 'Receipt result association does not match the explicitly selected project and artifact; no claim was used.' };
     }
 
     const projectClass = recordEvidence(project);
@@ -228,7 +240,8 @@
       checks,
       liveStatus: 'NOT_RUN',
       executionStatus: 'NOT_RUN',
-      summary: hasGap ? 'Local record gaps need attention. Live room access, server readiness, agent execution, and independent review remain NOT_RUN.' : 'Local records have enough shape for a human to inspect. This is not an execution, authorization, or live-readiness verdict.'
+      summary: hasGap ? 'Local record gaps need attention. Live room access, server readiness, agent execution, and independent review remain NOT_RUN.' : 'Local records have enough shape for a human to inspect. This is not an execution, authorization, or live-readiness verdict.',
+      wasmReceiptCheck: boundWasmReceiptCheck
     });
   }
 
