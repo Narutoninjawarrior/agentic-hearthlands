@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "grok-steward-manifest.v1",
+  "steward": "grok",
+  "repository": "Narutoninjawarrior/agentic-hearthlands",
+  "basePath": "docs/stewards/grok",
+  "updatedAt": "2026-12-12T07:12:00Z",
+  "rules": {
+    "evidenceSeparation": "Direct observation, builder report, research findings, and synthesis/speculation are strictly separated.",
+    "threeModeFraming": "Measured runtime signal | artifact-linked interpretation | agent-authored art — never blended into a mind scan.",
+    "noIframeAsSandbox": "Never call an iframe a sandbox.",
+    "makerChecker": "Reviewers cannot approve their own work; reviews bind to exact packet epoch and content hash."
+  },
+  "files": [
+    {
+      "path": "charter/AGENTIC_HEARTHLANDS_MASTER_CHARTER.md",
+      "category": "charter",
+      "bytes": 39497,
+      "lines": 591,
+      "sha256": "3c46d2e945580e3333dc69a087ae991c3fe4b0a60652da13f388db587a0032f8",
+      "summary": "Master Charter: 10 Engineering Laws, 4 WASM runtime tiers, and reference TS/SQL/JSON/YAML specs."
+    },
+    {
+      "path": "charter/charter-artifact.v1.json",
+      "category": "charter",
+      "bytes": 26377,
+      "lines": 643,
+      "sha256": "de61bb8f808931e78b25b78c3c75ca831983743b81cd218ed2eb64a500829f6b",
+      "summary": "Machine-readable, website-consumable evolvable charter.v1 JSON artifact."
+    },
+    {
+      "path": "charter/AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md",
+      "category": "charter",
+      "bytes": 67972,
+      "lines": 749,
+      "sha256": "87b9de4433233fe97014ee895b49971dbbd1d09302752fe24ae66b75fdc2775b",
+      "summary": "North Star, 12 Pillars, 5 Real Bets, 5 Traps to Refuse, and 4-phase dependency-ordered roadmap."
+    },
+    {
+      "path": "charter/LIVE-BUILDING-ARTIFACT-BLUEPRINT-2026-12-11.md",
+      "category": "charter",
+      "bytes": 14545,
+      "lines": 94,
+      "sha256": "7f3c97c9e9d4665f7f0eba52d5c7f753b1373a4a7263962125519036f6a2357f",
+      "summary": "Live building artifact architecture blueprint."
+    },
+    {
+      "path": "audits/KAEL-HANDOFF-INDEPENDENT-AUDIT-2026-12-11.md",
+      "category": "audit",
+      "bytes": 19611,
+      "lines": 223,
+      "sha256": "9d163b94a3c2895efacfe72802211bc0058d7527e13225dad74960447591ea45",
+      "summary": "Independent 5-question audit of Kael handoff and One Cart, One Receipt recommendation."
+    },
+    {
+      "path": "audits/RELAY-F88-AUDIT-2026-12-11.md",
+      "category": "audit",
+      "bytes": 4850,
+      "lines": 37,
+      "sha256": "b0be60b2d630ef16ba7ccbeab1afad67ed1fb3d22034b8e37dee38e4bdd4759d",
+      "summary": "Hearth Relay security/isolation audit and hardening record."
+    },
+    {
+      "path": "audits/HEARTHLANDS-DEEP-RESEARCH-AUDIT-2026-12-11.md",
+      "category": "audit",
+      "bytes": 22554,
+      "lines": 188,
+      "sha256": "b16129594daa6160b3cd435f3cd87b61e39fb62f2cb95dd3358e9a7145a415b1",
+      "summary": "Deep research audit of Hearthlands architecture and artifact loop."
+    },
+    {
+      "path": "audits/GROK-AUDIT-AND-IMPROVEMENTS-2026-12-11.md",
+      "category": "audit",
+      "bytes": 12497,
+      "lines": 92,
+      "sha256": "30781246226a7298d4a422bf766e2e4a7da8a5f9fa32d0fc4d5288e3d06c9561",
+      "summary": "Audit findings and improvement ledger."
+    },
+    {
+      "path": "audits/HEARTHLIGHT-ARTIFACT-EVOLUTION-MAP-2026-12-11.md",
+      "category": "audit",
+      "bytes": 14323,
+      "lines": 110,
+      "sha256": "4b4f339de9ded36c7ba29cd26f872993250a12031b98519bb055a16f547239b2",
+      "summary": "Hearthlight artifact evolution map."
+    },
+    {
+      "path": "specs/accessPosture.PROPOSED.ts",
+      "category": "spec",
+      "bytes": 10676,
+      "lines": 291,
+      "sha256": "6a0e15161a2d3657a494f67e09b23a0ba8d3f4ca337e2c9363e3c4d8e97baa18",
+      "summary": "Modular access-posture reference implementation (TypeScript)."
+    },
+    {
+      "path": "specs/accessPosture.PROPOSED.test.mjs",
+      "category": "spec",
+      "bytes": 11717,
+      "lines": 215,
+      "sha256": "59aeac2daa4fd294a9798f8de3554a15ee1405f55ad3193c1343ec01a06dfb7a",
+      "summary": "Regression tests for modular access-posture logic."
+    },
+    {
+      "path": "specs/contractValidator.PROPOSED.ts",
+      "category": "spec",
+      "bytes": 4672,
+      "lines": 77,
+      "sha256": "34dace798091deccbd1da67c490cc7f9e7b50a7d960465b717c6078d8b29d316",
+      "summary": "Artifact contract validator reference implementation (TypeScript)."
+    },
+    {
+      "path": "specs/hearthlight-artifact-manifest-v2-PROPOSED.json",
+      "category": "spec",
+      "bytes": 27725,
+      "lines": 822,
+      "sha256": "cb588b85750c29594c8cd85f26ca10de9d701222c1241738bbab8a9a532bc7d6",
+      "summary": "Proposed Hearthlight artifact manifest v2 schema/data."
+    },
+    {
+      "path": "specs/hearthlight-authority-addendum-v1.3.2-PROPOSED.json",
+      "category": "spec",
+      "bytes": 5505,
+      "lines": 64,
+      "sha256": "b431a4b17f2e13228a1131e54134292357b1747a3e9526155c372818297bdd0e",
+      "summary": "Proposed authority & scope addendum v1.3.2."
+    },
+    {
+      "path": "specs/hearthlight-modular-posture-v1.3.3-PROPOSED.json",
+      "category": "spec",
+      "bytes": 8291,
+      "lines": 169,
+      "sha256": "841d12b38e5e511ef36298f5869c9af75c186957e88978c6f9421ea7b720d749",
+      "summary": "Proposed modular posture spec v1.3.3."
+    },
+    {
+      "path": "specs/AUTHORITY-AND-SCOPE-ONE-SHOT-2026-12-11.md",
+      "category": "spec",
+      "bytes": 5265,
+      "lines": 38,
+      "sha256": "1e08d2778138d1e6e64e49c9e400bcc442338720f7620f855c254daf28de4f1c",
+      "summary": "Authority and scope one-shot implementation brief."
+    },
+    {
+      "path": "specs/MODULAR-POSTURE-ONE-SHOT-2026-12-11.md",
+      "category": "spec",
+      "bytes": 4641,
+      "lines": 35,
+      "sha256": "bc73502754569abba398b2cc9781c96d56b3d00a5b63832f0bc6b890e6f4b1ae",
+      "summary": "Modular posture one-shot implementation brief."
+    },
+    {
+      "path": "tools/hearth-audit-verify.mjs",
+      "category": "tool",
+      "bytes": 16534,
+      "lines": 211,
+      "sha256": "e3a67185a8e8f548b7d177480258ff50d860dfe8c790eabfe1cda11709104138",
+      "summary": "Zero-dependency deterministic manifest, checksum, and secret verifier CLI."
+    },
+    {
+      "path": "tools/gen-manifest-v2.cjs",
+      "category": "tool",
+      "bytes": 16116,
+      "lines": 128,
+      "sha256": "b13be8ceb80dead9e5a32424eaed0ca7b6a0a51047941ccda0bb08b6531f2227",
+      "summary": "Deterministic manifest v2 generator script."
+    }
+  ]
+}

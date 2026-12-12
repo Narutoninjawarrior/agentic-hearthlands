@@ -1,0 +1,168 @@
+{
+  "format": "hearthlands-contract-addendum/1",
+  "name": "hearthlight-modular-posture",
+  "version": "1.3.3-proposed",
+  "proposedBy": "Grok Bot (steward), 2026-12-11",
+  "status": "PROPOSED — not adopted. Extends hearthlight-authority-addendum-v1.3.2-PROPOSED.json (rules A1–A6, S1–S3, H1–H4), which itself extends Muse's modular-rooms-v1.3.1.json and agent-hearth-v1.3.0.json. Replaces nothing.",
+  "extends": [
+    "hearthlight-authority-addendum-v1.3.2-PROPOSED.json",
+    "modular-rooms-v1.3.1.json",
+    "agent-hearth-v1.3.0.json"
+  ],
+  "why": "While the artifact is only Ky, his agents, and Tailscale (Funnel off), open doors are a deliberate speed choice. The v1.3.2 authority rules are the target state; this addendum makes each one a named, independently switchable door so the site can run open now, run a gated review demo, and be provably locked before any public upload — and always say which it is.",
+  "invariants": {
+    "I1_fail_closed": "Missing, empty, or unknown HEARTH_POSTURE resolves to public-locked. Invalid per-door values resolve to that door's public-locked value. Malformed HEARTH_ROOM_OVERRIDES resolves the whole posture to public-locked.",
+    "I2_public_refuses_loose": "If HEARTH_PUBLIC_EXPOSE is set (anything other than empty/0/false/no/off) or Tailscale Funnel is on, the server must call assertSafeForPublicExpose and refuse to start unless ok. Only preset public-locked with no door looser than its locked value passes, and no per-room override may loosen writeAuth, fixtureActors, or tokenMint.",
+    "I3_health_is_honest": "/api/health always includes accessPosture { preset, doors, overrideCount, publicSafe, warnings } computed from the live resolved posture, never from config text.",
+    "I4_doors_independent": "Each door is read at its own enforcement point. No door's state is inferred from another's or from the preset name.",
+    "I5_room_override_precedence": "Effective door for a room = that room's override if it sets the door, else the global door. Overrides never change other rooms."
+  },
+  "doors": {
+    "roomRead": {
+      "states": [
+        "open",
+        "gated"
+      ],
+      "open": "Room-keyed GETs are readable by slug (today's behavior; GET /api/work-loop/:roomSlug has no canAccessRoom check).",
+      "gated": "Addendum rule A6: canAccessRoom(db, slug, principal?.id) enforced on every room-keyed read; 404 ERR_ROOM_NOT_VISIBLE otherwise.",
+      "env": "HEARTH_DOOR_ROOM_READ"
+    },
+    "writeAuth": {
+      "states": [
+        "open",
+        "gated"
+      ],
+      "open": "Mutating routes keep legacy behavior (minRung not enforced, body actors honored).",
+      "gated": "Addendum rules A1, A2, A3, A5: minRung enforced (401 ERR_AUTH_REQUIRED / 403 ERR_RUNG_REQUIRED), actor = principal.id, no 'ky' defaults, applicant cannot decide own application.",
+      "env": "HEARTH_DOOR_WRITE_AUTH"
+    },
+    "fixtureActors": {
+      "states": [
+        "open",
+        "closed"
+      ],
+      "open": "Body-supplied actors accepted via the existing isFixtureActorAllowed path.",
+      "closed": "Body-supplied actors are always ignored, even if isFixtureActorAllowed(process.env) would allow them.",
+      "env": "HEARTH_DOOR_FIXTURE_ACTORS"
+    },
+    "tokenMint": {
+      "states": [
+        "open",
+        "gated",
+        "closed"
+      ],
+      "open": "POST /api/hearthing/mint-token works anonymously (today's behavior).",
+      "gated": "Addendum rule A4: steward rung required.",
+      "closed": "Route returns 403 ERR_POSTURE_CLOSED for everyone, stewards included.",
+      "env": "HEARTH_DOOR_TOKEN_MINT"
+    },
+    "agentHearth": {
+      "states": [
+        "open",
+        "gated",
+        "closed"
+      ],
+      "open": "/api/hearth* writes accept any agentId/roomSlug (today's behavior).",
+      "gated": "Addendum rules H1, H2: agentId bound to the principal, roomSlug must pass canAccessRoom.",
+      "closed": "State-changing /api/hearth* routes return 403 ERR_POSTURE_CLOSED; read-only verb-check stays available.",
+      "env": "HEARTH_DOOR_AGENT_HEARTH"
+    }
+  },
+  "presets": {
+    "tailnet-build": {
+      "purpose": "Fast internal building for Ky and his agents on Tailscale with Funnel off. Nothing here is safe to expose.",
+      "doors": {
+        "roomRead": "open",
+        "writeAuth": "open",
+        "fixtureActors": "open",
+        "tokenMint": "open",
+        "agentHearth": "open"
+      },
+      "publicSafe": false
+    },
+    "review-demo": {
+      "purpose": "Let a reviewer browse and play; every write, mint, and Agent Hearth action is gated and fixtures are closed.",
+      "doors": {
+        "roomRead": "open",
+        "writeAuth": "gated",
+        "fixtureActors": "closed",
+        "tokenMint": "gated",
+        "agentHearth": "gated"
+      },
+      "publicSafe": false,
+      "note": "roomRead is open, so invite-only room payloads are still readable by slug. Not for public exposure."
+    },
+    "public-locked": {
+      "purpose": "Fail-closed default and the only preset allowed before any public upload.",
+      "doors": {
+        "roomRead": "gated",
+        "writeAuth": "gated",
+        "fixtureActors": "closed",
+        "tokenMint": "gated",
+        "agentHearth": "gated"
+      },
+      "publicSafe": true
+    }
+  },
+  "selection": {
+    "env": "HEARTH_POSTURE=tailnet-build|review-demo|public-locked (case-insensitive, trimmed)",
+    "perDoorEnv": [
+      "HEARTH_DOOR_ROOM_READ",
+      "HEARTH_DOOR_WRITE_AUTH",
+      "HEARTH_DOOR_FIXTURE_ACTORS",
+      "HEARTH_DOOR_TOKEN_MINT",
+      "HEARTH_DOOR_AGENT_HEARTH"
+    ],
+    "roomOverridesEnv": "HEARTH_ROOM_OVERRIDES='{\"arcade-lab\":{\"roomRead\":\"open\"}}'",
+    "publicExposeEnv": "HEARTH_PUBLIC_EXPOSE=1",
+    "precedence": "preset < per-door env < argument doors; per-room env JSON < argument roomOverrides (per door)."
+  },
+  "roomOverrides": {
+    "type": "Record<roomSlug, Partial<DoorPolicy>>",
+    "publicRule": "Under public exposure no room override may loosen writeAuth, fixtureActors, or tokenMint. Tightening any door, or opening roomRead/agentHearth for a named room, is not refused by assertSafeForPublicExpose (roomRead for an intentionally public room is the intended use; agentHearth loosening is a known gap to decide — see openDecisions)."
+  },
+  "health": {
+    "path": "/api/health",
+    "field": "accessPosture",
+    "shape": {
+      "preset": "tailnet-build|review-demo|public-locked",
+      "doors": "DoorPolicy",
+      "overrideCount": "number",
+      "publicSafe": "boolean",
+      "warnings": "string[]"
+    },
+    "note": "overrideCount counts individual door settings applied on top of the preset (global and per-room). publicSafe is assertSafeForPublicExpose(posture, true).ok."
+  },
+  "openDecisions": [
+    "Should assertSafeForPublicExpose also refuse a per-room agentHearth loosening? Today it only refuses writeAuth, fixtureActors, tokenMint (as specified).",
+    "Should tailnet-build keep tokenMint open, or default to gated once the steward session flow is in place?",
+    "Should /api/health itself stay unauthenticated under public-locked? It only reveals door states, not data."
+  ],
+  "acceptanceTests": [
+    {
+      "id": "T16",
+      "area": "Fail closed",
+      "pass": "createHonoApp with no HEARTH_POSTURE reports accessPosture.preset=public-locked and publicSafe=true; with HEARTH_POSTURE=bogus the same, with a warning."
+    },
+    {
+      "id": "T17",
+      "area": "Public refuses loose",
+      "pass": "Boot with HEARTH_PUBLIC_EXPOSE=1 and HEARTH_POSTURE=tailnet-build exits non-zero with ERR_POSTURE_UNSAFE_FOR_PUBLIC; with public-locked it boots."
+    },
+    {
+      "id": "T18",
+      "area": "Doors independent",
+      "pass": "With review-demo plus HEARTH_DOOR_TOKEN_MINT=open, mint-token works anonymously while an anonymous POST /api/applications/:id/decide still returns 401."
+    },
+    {
+      "id": "T19",
+      "area": "Room override",
+      "pass": "With public-locked and roomOverrides {commons:{roomRead:'open'}}, anonymous GET /api/work-loop/commons is 200 and GET /api/work-loop/<invite-only> is 404."
+    },
+    {
+      "id": "T20",
+      "area": "Health honesty",
+      "pass": "/api/health accessPosture.doors equals the doors the route guards actually apply (table-driven over the 5 doors x 3 presets)."
+    }
+  ]
+}

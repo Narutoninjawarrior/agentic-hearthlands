@@ -1,0 +1,63 @@
+{
+  "format": "hearthlands-contract-addendum/1",
+  "name": "hearthlight-authority-and-scope",
+  "version": "1.3.2-proposed",
+  "proposedBy": "Grok Bot (steward audit), 2026-12-11",
+  "status": "PROPOSED — not adopted. Extends modular-rooms-v1.3.1.json and agent-hearth-v1.3.0.json; does not replace them.",
+  "why": "Neither Hearthlight contract says who may mutate a room, decide an application, mint a token, or read room-scoped work (0 mentions of minRung, canAccessRoom, principal, authority). The f88 tree they target has 11 mutating routes whose declared minRung is never enforced. A contract that is silent on authority lets every builder ship a new surface on top of that hole.",
+  "authority": {
+    "rule_A1_minRung_is_enforced": "Every route in shared/routes.ts PUBLIC_API_ROUTES with minRung above 'visitor' is enforced server-side: no principal -> 401 ERR_AUTH_REQUIRED; principal below rung (getPrincipalRung, room-scoped when the route has a room param) -> 403 ERR_RUNG_REQUIRED. minRung is never documentation-only.",
+    "rule_A2_actor_from_principal": "The acting identity is c.get('principal').id. Body fields actor, deciderId, invitedBy, creatorId, applicantHandle are ignored when a principal exists, and accepted only under isFixtureActorAllowed(process.env) via resolveSessionOrFixtureActor.",
+    "rule_A3_no_default_identities": "No handler defaults an actor to 'ky', 'steward:ky', or 'muse'. Missing actor = 401, never a steward identity.",
+    "rule_A4_token_minting": "POST /api/hearthing/mint-token requires the steward rung. A raw hrt_ token is returned once, to a steward, never to an anonymous caller.",
+    "rule_A5_maker_not_checker_on_doors": "POST /api/applications/:id/decide requires steward or the room's keeper/owner rung for the application's room, and the decider may not be the applicant.",
+    "rule_A6_room_read_gate": "Every GET keyed by a room slug that returns tasks, versions, reviews, applications, or member data calls canAccessRoom(db, slug, principal?.id) and returns 404 ERR_ROOM_NOT_VISIBLE when false (same shape as /api/work-loop/tasks/:id/readiness). Rooms that are intentionally public say so in this contract by slug."
+  },
+  "roomScope": {
+    "rule_S1_strict_room_hint": "An explicit ?room= hint or a readiness-derived roomSlug is a hard scope: the artifact resolver queries only that room and verifies task.roomSlug === scope. No fall-through to other allowlisted rooms; no implicit Commons fallback. Wrong/stale/inaccessible -> not found.",
+    "rule_S2_readiness_carries_room": "getTaskRunReadiness returns roomSlug from work_loop_tasks_v1.room_slug, so canonical scoping works against the real server, not just fixtures.",
+    "rule_S3_hint_conflict": "When an explicit hint and the readiness roomSlug disagree, resolve to not found without fetching any room."
+  },
+  "agentHearth": {
+    "rule_H1_session_agent_binding": "POST /api/hearth/open: agentId must equal principal.id or be an agent the principal owns/claimed; otherwise 403. Default remains principal.id.",
+    "rule_H2_session_room_access": "POST /api/hearth/open: roomSlug must pass canAccessRoom for the principal; default 'commons' only when Commons is public.",
+    "rule_H3_verb_check_is_advisory": "/api/hearth/verb-check is a pure lookup and grants nothing. Any future verb-executing route must call assertAgentHearthVerbAllowed server-side itself; the client check is never the gate.",
+    "rule_H4_receipt_chain_honesty": "The SHA-256 receipt chain is unkeyed: it is tamper-evident against partial edits, not against anyone who can write the store. Label it that way until it is HMAC-keyed with a server secret held outside the repo."
+  },
+  "roomsSelfConsistency": {
+    "finding": "All 16 rooms in modular-rooms-v1.3.1.json omit 7 of the contract's own 13 requiredFields (purpose, who, currentWork, nextAction, studio, reviewPath, evidence). shared/contractValidator.ts in f88 does not check requiredFields, so it passes.",
+    "proposal": "Either fill those 7 fields per room (preferred; the registry is the single source for counts and cards) or mark them optional in v1.3.2. contractValidator.PROPOSED.ts enforces the contract against itself (strict by default, lenient mode downgrades to warnings)."
+  },
+  "acceptanceTests": [
+    {
+      "id": "T10",
+      "area": "Authority",
+      "pass": "For every non-visitor mutating spec in PUBLIC_API_ROUTES, createHonoApp(...).request() with no principal returns 401; with a below-rung principal returns 403. One table-driven test, so a new route cannot ship unenforced."
+    },
+    {
+      "id": "T11",
+      "area": "Mint",
+      "pass": "Anonymous POST /api/hearthing/mint-token -> 401; steward -> 201 with rawToken once."
+    },
+    {
+      "id": "T12",
+      "area": "Self-accept",
+      "pass": "An applicant to an invite-only room cannot decide their own application (403) and body deciderId is ignored."
+    },
+    {
+      "id": "T13",
+      "area": "Room read gate",
+      "pass": "GET /api/work-loop/<invite-only-slug> as a non-member -> 404 ERR_ROOM_NOT_VISIBLE; as a member -> 200."
+    },
+    {
+      "id": "T14",
+      "area": "Room scope",
+      "pass": "/artifact/:id with ?room=<wrong> resolves null with zero cross-room fetches; readiness roomSlug resolves the correct room; library artifacts unchanged."
+    },
+    {
+      "id": "T15",
+      "area": "Hearth binding",
+      "pass": "POST /api/hearth/open with someone else's agentId -> 403; with an inaccessible roomSlug -> 403/404."
+    }
+  ]
+}
