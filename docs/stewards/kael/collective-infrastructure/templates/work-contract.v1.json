@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "hearthlands.work-contract.v1",
+  "contractId": "contract:local-coordination-v1",
+  "title": "Implement the local coordination harness slice",
+  "state": "open",
+  "makerProfileId": "agent:builder-example",
+  "checkerProfileId": "agent:checker-example",
+  "goal": "Add a local-only coordination CLI for typed profiles, wishlist items, presence lanes, bounded work contracts, artifact handoffs, short-lived claim leases, and read-only repository snapshots.",
+  "acceptance": [
+    "All five record kinds validate against versioned closed schemas.",
+    "SQLite claim leases expire and stale fencing tokens cannot heartbeat or release a later claim.",
+    "The local event chain verifies and tampering is detected.",
+    "Repository snapshots report Git metadata without executing build or test commands.",
+    "No claim, presence row, or hash is represented as authentication or approval."
+  ],
+  "allowedPaths": ["docs/stewards/kael/collective-infrastructure"],
+  "forbiddenPaths": ["src/styles/app.css", "scripts/hearth_serve.mjs", "scripts/api_proxy_middleware.mjs"],
+  "artifactRefs": ["artifact:collective-infrastructure-harness"],
+  "evidenceRefs": ["receipt:focused-tests-pending"],
+  "createdAt": "2026-12-12T00:00:00.000Z",
+  "notes": "Example contract only. The checker ID is a label, not an authenticated independent reviewer."
+}

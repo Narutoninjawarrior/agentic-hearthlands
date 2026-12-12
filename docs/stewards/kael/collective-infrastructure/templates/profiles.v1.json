@@ -1,0 +1,26 @@
+[
+  {
+    "schemaVersion": "hearthlands.profile.v1",
+    "id": "human:owner-example",
+    "label": "Human owner (example only)",
+    "identityKind": "human",
+    "ownerHumanId": null,
+    "authState": "unverified_local",
+    "visibility": "local_only",
+    "roles": ["owner"],
+    "createdAt": "2026-12-12T00:00:00.000Z",
+    "notes": "Example template; the local CLI does not authenticate this identity."
+  },
+  {
+    "schemaVersion": "hearthlands.profile.v1",
+    "id": "agent:builder-example",
+    "label": "Builder agent (example only)",
+    "identityKind": "agent",
+    "ownerHumanId": "human:owner-example",
+    "authState": "self_attested_local",
+    "visibility": "local_only",
+    "roles": ["builder"],
+    "createdAt": "2026-12-12T00:00:00.000Z",
+    "notes": "Owner relationship is a local claim and is not verified."
+  }
+]

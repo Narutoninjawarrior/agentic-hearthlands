@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "hearthlands.profile.v1",
+  "id": "agent:builder-example",
+  "label": "Builder agent (example only)",
+  "identityKind": "agent",
+  "ownerHumanId": "human:owner-example",
+  "authState": "self_attested_local",
+  "visibility": "local_only",
+  "roles": ["builder"],
+  "createdAt": "2026-12-12T00:00:00.000Z",
+  "notes": "Owner relationship is a local claim and is not verified."
+}

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "hearthlands.presence.v1",
+  "profileId": "agent:builder-example",
+  "laneId": "local:coordination",
+  "status": "working",
+  "scope": { "mode": "local_only", "reference": "contract:example" },
+  "expiresAt": "2026-12-13T00:00:00.000Z",
+  "activityRef": "contract:example",
+  "note": "Example only; presence is self-attested and expires."
+}

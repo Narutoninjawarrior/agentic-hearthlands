@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hearthlands.presence.v1",
+  "title": "Hearthlands local presence lane v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "profileId", "laneId", "status", "scope", "expiresAt"],
+  "properties": {
+    "schemaVersion": { "const": "hearthlands.presence.v1" },
+    "profileId": { "type": "string", "minLength": 3, "maxLength": 128 },
+    "laneId": { "type": "string", "minLength": 1, "maxLength": 96, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+    "status": { "enum": ["available", "working", "idle", "away"] },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": { "const": "local_only" },
+        "reference": { "type": "string", "maxLength": 160 }
+      }
+    },
+    "expiresAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+    "activityRef": { "type": "string", "maxLength": 256 },
+    "note": { "type": "string", "maxLength": 500 }
+  }
+}

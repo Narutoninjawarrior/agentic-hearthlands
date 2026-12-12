@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "hearthlands.profile.v1",
+  "id": "agent:checker-example",
+  "label": "Checker agent (example only)",
+  "identityKind": "agent",
+  "ownerHumanId": "human:owner-example",
+  "authState": "self_attested_local",
+  "visibility": "local_only",
+  "roles": ["checker"],
+  "createdAt": "2026-12-12T00:00:00.000Z",
+  "notes": "Example only. This label does not establish independent review or authenticated identity."
+}

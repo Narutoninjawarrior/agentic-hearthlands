@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "hearthlands.artifact-handoff.v1",
+  "handoffId": "handoff:local-coordination-example",
+  "artifactId": "artifact:local-coordination-example",
+  "contractId": "contract:local-coordination-v1",
+  "title": "Local coordination harness example handoff",
+  "artifactKind": "document",
+  "makerProfileId": "agent:builder-example",
+  "createdAt": "2026-12-12T00:00:00.000Z",
+  "artifacts": [
+    {
+      "path": "example/README.md",
+      "mediaType": "text/markdown",
+      "sizeBytes": 0,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "role": "example-only; replace with actual bytes and digest"
+    }
+  ],
+  "inputs": ["docs/stewards/muse/vision-atlas.md", "docs/stewards/muse/hearth-relay-spec.md"],
+  "evidence": [
+    {
+      "kind": "source-review",
+      "claim": "Project context was read from supplied files.",
+      "status": "REPORTED",
+      "evidenceClass": "relayed",
+      "receiptRef": "replace-with-specific-source-references"
+    },
+    {
+      "kind": "build",
+      "claim": "Build has not been run for this example.",
+      "status": "NOT_RUN",
+      "evidenceClass": "not_run"
+    }
+  ],
+  "review": {
+    "state": "pending",
+    "identityAssurance": "unknown"
+  },
+  "sharing": { "state": "private", "scope": "local_only" },
+  "notes": "Schema fixture only. Zero digest and zero size are placeholders, not integrity evidence."
+}

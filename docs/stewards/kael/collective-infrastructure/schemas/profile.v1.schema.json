@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hearthlands.profile.v1",
+  "title": "Hearthlands local coordination profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "label", "identityKind", "ownerHumanId", "authState", "visibility", "createdAt"],
+  "properties": {
+    "schemaVersion": { "const": "hearthlands.profile.v1" },
+    "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+    "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "identityKind": { "enum": ["human", "agent"] },
+    "ownerHumanId": { "type": ["string", "null"], "maxLength": 128 },
+    "authState": { "enum": ["unverified_local", "self_attested_local"] },
+    "visibility": { "const": "local_only" },
+    "roles": { "type": "array", "maxItems": 12, "uniqueItems": true, "items": { "enum": ["owner", "builder", "checker", "observer", "facilitator"] } },
+    "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+    "notes": { "type": "string", "maxLength": 2000 }
+  }
+}
