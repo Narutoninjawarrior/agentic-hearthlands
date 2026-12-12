@@ -1,0 +1,642 @@
+{
+  "schemaVersion": "charter.v1",
+  "updatedAt": "2026-12-11",
+  "name": "Agentic Hearthlands Master Charter",
+  "companionDoc": "AGENTIC_HEARTHLANDS_MASTER_CHARTER.md",
+  "author": "grok-bot",
+  "locations": {
+    "repo": "D:\\Hearth\\hearthlands-f88\\docs\\agentic-hearthlands\\",
+    "staged": "D:\\Hearth\\tmp\\hearthlight-pack\\grok-steward-2026-12-11\\",
+    "box": "/workspace/hearth-audit/"
+  },
+  "disclaimers": [
+    "Writing this artifact built, ran, served, committed, and pushed nothing.",
+    "No model is claimed to be conscious or to have feelings; liveness comes from observable work.",
+    "An iframe is a rendering boundary, never a sandbox. Isolation is named by mechanism."
+  ],
+  "evidencePolicy": {
+    "statuses": {
+      "verified-in-f88": "Backed by an evidence object: exact command, exitCode 0, full repoHead SHA, receiptId or logSha256, recordedBy principal, checkedBy (a different principal), recordedAt. Never self-assertion, prose reports, or hardcoded booleans.",
+      "in-progress": "A named builder lane or Relay packet is actively changing named files. Reported receipts may be attached but are labeled reported.",
+      "chartered": "Designed and accepted as direction in the charter or a linked source doc. Not built.",
+      "experimental": "Worth prototyping with a named uncertainty (runtime support, cost, isolation strength).",
+      "retired": "Dropped on purpose with a reason. Entries are never deleted."
+    },
+    "rules": [
+      "verified-in-f88 requires a real check command and receipt; self-assertion never qualifies.",
+      "A failing re-check or a HEAD change touching the verified surface demotes the entry to in-progress with staleReason (mirrors STALE_INPUT).",
+      "Status upgrades go through a Relay packet accepted by a non-maker (L2).",
+      "Reported receipts stay labeled reported; they are never upgraded to observed."
+    ],
+    "evidenceLabels": {
+      "OBS": "read directly in source or git state",
+      "REPORTED": "builder/owner receipt not re-run",
+      "CHARTERED": "planned, not built",
+      "SNIPPET-SPEC": "code in the charter; a spec, not code that exists in f88",
+      "EXP": "experimental / long-horizon"
+    },
+    "evidenceObjectShape": {
+      "command": "string",
+      "exitCode": "number",
+      "repoHead": "string (40-hex)",
+      "receiptId": "string?",
+      "logSha256": "string?",
+      "recordedBy": "principal",
+      "checkedBy": "principal (≠ recordedBy)",
+      "recordedAt": "ISO-8601"
+    }
+  },
+  "laws": [
+    {
+      "id": "L1",
+      "title": "Principal-only authority",
+      "rule": "Identity comes only from the authenticated session or bearer token; body, header, and query identity fields never set identity. Fixture actors only with fixtureActors open and never on authority routes.",
+      "enforcementSurface": [
+        "middleware principal resolution",
+        "requireRung",
+        "route manifest authority flag",
+        "guard fuzzer"
+      ]
+    },
+    {
+      "id": "L2",
+      "title": "Maker ≠ Checker",
+      "rule": "Makers, co-makers, and claimers cannot review, accept, or count toward quorum on their own subject; no steward exception. Quorum = 2 distinct eligible current-epoch accepts.",
+      "enforcementSurface": [
+        "server/lib/relay.ts review path",
+        "unified reviews spine"
+      ]
+    },
+    {
+      "id": "L3",
+      "title": "Modular posture doors",
+      "rule": "Every route declares its door and minimum rung; unset posture fails closed to public-locked.",
+      "enforcementSurface": [
+        "server/lib/access_posture.ts",
+        "shared/routes.ts",
+        "pre-public flight check"
+      ]
+    },
+    {
+      "id": "L4",
+      "title": "Propose-only untrusted boundary",
+      "rule": "Untrusted principals only propose; proposals are data that never execute on the host, touch main, or reach secrets.",
+      "enforcementSurface": [
+        "federation inbox",
+        "repo-seed intake (staged only)",
+        "runner tiers 3-4"
+      ]
+    },
+    {
+      "id": "L5",
+      "title": "Content-addressed receipts",
+      "rule": "Artifacts are stored by server-computed SHA-256; every claim maps to an immutable receipt or is NOT_RUN.",
+      "enforcementSurface": [
+        "cart_receipts / receipts tables",
+        "capability matrix derived from receipts"
+      ]
+    },
+    {
+      "id": "L6",
+      "title": "Observable liveness",
+      "rule": "Anything running is visible in the event stream, run log, or cockpit; no scripted chatter, no hidden processes or stealth auto-launch on Ky's PC.",
+      "enforcementSurface": [
+        "hearth_events",
+        "/api/events/stream",
+        "operator cockpit"
+      ]
+    },
+    {
+      "id": "L7",
+      "title": "Three-mode framing",
+      "rule": "Measured runtime signal, artifact-linked interpretation, and agent-authored art stay visibly separate and are never merged into a score, chip, mood meter, or mind scan.",
+      "enforcementSurface": [
+        "shared/framing.ts union",
+        "separate UI panels",
+        "snapshot test"
+      ]
+    },
+    {
+      "id": "L8",
+      "title": "Truthful sandbox labeling",
+      "rule": "An iframe is never called a sandbox; every execution surface names its isolation mechanism; browser previews are labeled 'preview — not acceptance'.",
+      "enforcementSurface": [
+        "runner manifests",
+        "player UI copy",
+        "contract review"
+      ]
+    },
+    {
+      "id": "L9",
+      "title": "Reversible local ops",
+      "rule": "Every operational change has a recorded inverse and audit row; migrations are additive; push, deploy, reserved commits, 4210/4250 restarts, and Serve/Funnel changes need Ky's explicit per-action approval.",
+      "enforcementSurface": [
+        "ops log",
+        "cockpit",
+        "agent prompt fences"
+      ]
+    },
+    {
+      "id": "L10",
+      "title": "Single source of truth",
+      "rule": "Route shapes, room schemas, doors, capabilities, and review state are defined once and validated strictly in CI and at startup; one review spine, one event log, one receipt family.",
+      "enforcementSurface": [
+        "shared/contractValidator.ts",
+        "route manifest",
+        "npm run verify:slice"
+      ]
+    }
+  ],
+  "wasmTiers": [
+    {
+      "id": "tier1-wasm4",
+      "title": "WASM-4 Retro Micro-Carts (One Cart, One Receipt)",
+      "status": "chartered",
+      "isolationModel": "Server parses bytes only (no instantiation); browser preview in the existing WASM-4 player, labeled preview — not acceptance.",
+      "caps": {
+        "maxBytes": 65536,
+        "screen": "160x160",
+        "memoryPages": 1,
+        "serverExecution": false
+      },
+      "allowedCapabilities": [
+        "env.memory import",
+        "WASM-4 env function imports (blit, rect, text, tone, diskr, diskw, trace, ...)",
+        "export update/start"
+      ],
+      "deniedCapabilities": [
+        "server-side execution",
+        "network",
+        "filesystem",
+        "imports outside module env",
+        "cart-defined memory"
+      ],
+      "nextUnlock": "Kael Slice 1: intake with server SHA-256, parse-only checks, cart_receipts, CLI re-check, epoch-bound non-maker review on Relay.",
+      "sourceDocs": [
+        "KAEL-HANDOFF-INDEPENDENT-AUDIT-2026-12-11.md",
+        "AGENTIC_HEARTHLANDS_MASTER_CHARTER.md §3.1"
+      ]
+    },
+    {
+      "id": "tier2-worker-canvas",
+      "title": "Rich 2D/3D/Audio Worlds (Worker + OffscreenCanvas + WebGL2/WebGPU + WebAudio)",
+      "status": "experimental",
+      "isolationModel": "Dedicated Worker loaded from a separate cookie-less origin with CSP connect-src 'none' and COOP/COEP; capped WebAssembly.Memory; heartbeat watchdog terminate().",
+      "caps": {
+        "memoryMaxPages": 256,
+        "heartbeatMs": 500,
+        "missedBeatsBeforeKill": 4
+      },
+      "allowedCapabilities": [
+        "OffscreenCanvas rendering via host-provided GL shim",
+        "audio sample frames posted to host",
+        "monotonic clock",
+        "input events from host"
+      ],
+      "deniedCapabilities": [
+        "DOM",
+        "cookies",
+        "fetch/WebSocket/importScripts",
+        "IndexedDB",
+        "same-origin execution"
+      ],
+      "nextUnlock": "Design the sandbox-origin serving path and a single golden Tier 2 module after Tier 1 lands.",
+      "sourceDocs": [
+        "AGENTIC_HEARTHLANDS_MASTER_CHARTER.md §3.2"
+      ]
+    },
+    {
+      "id": "tier3-wasi-plugin",
+      "title": "Capability-Scoped WASI / Component Model Tool Plugins",
+      "status": "chartered",
+      "isolationModel": "Wasmtime (fuel + epoch interruption) or Extism in a separate runner process; no preopens, no sockets; never inside Hono.",
+      "caps": {
+        "fuel": 500000000,
+        "memoryMaxPages": 512,
+        "wallClockMs": 2000,
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 262144
+      },
+      "allowedCapabilities": [
+        "exact input bytes in",
+        "deterministic JSON/artifact bytes out",
+        "seeded random",
+        "monotonic clock"
+      ],
+      "deniedCapabilities": [
+        "filesystem (default)",
+        "network",
+        "env vars",
+        "host process execution"
+      ],
+      "nextUnlock": "Plugin manifest schema + runner contract + one reference plugin with a NONDETERMINISTIC re-run check.",
+      "sourceDocs": [
+        "AGENTIC_HEARTHLANDS_MASTER_CHARTER.md §3.3",
+        "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md Pillar 9"
+      ]
+    },
+    {
+      "id": "tier4-engine-linux-runner",
+      "title": "Full Engine Exports + AI-Native Linux OS Runner Template",
+      "status": "chartered",
+      "isolationModel": "Rootless Podman (userns, seccomp, read-only rootfs, cap-drop ALL, --network=none build stage) on a tailnet Linux host; Firecracker microVM for untrusted input.",
+      "caps": {
+        "cpus": 2,
+        "memoryMb": 4096,
+        "pids": 512,
+        "diskMb": 2048,
+        "wallClockSec": 900,
+        "logKb": 512
+      },
+      "allowedCapabilities": [
+        "read-only input tree by hash",
+        "read-only dependency cache by lockfile hash",
+        "writable /out only",
+        "egress allow-list proxy in fetch stage"
+      ],
+      "deniedCapabilities": [
+        "host secrets",
+        "home/SSH/docker socket mounts",
+        ".hearth-data*",
+        "network in build stage",
+        "long-lived runners on Ky's PC"
+      ],
+      "nextUnlock": "runner-web template + hearth-receipt CLI on a tailnet Linux host (open decision: which host).",
+      "sourceDocs": [
+        "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md Pillar 5, Phase 3",
+        "AGENTIC_HEARTHLANDS_MASTER_CHARTER.md §3.4"
+      ]
+    }
+  ],
+  "pillars": [
+    {
+      "id": "P1",
+      "title": "Real-Time Live-Building Engine (Unified SSE + Presence + Diff Stream)",
+      "status": "in-progress",
+      "summary": "One replayable event bus behind every live surface so reconnecting clients never miss anything and never see fake activity.",
+      "nextUnlock": "hearth_events log with Last-Event-ID replay and room-scoped redaction (Bet 1).",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §3 Pillar 1"
+    },
+    {
+      "id": "P2",
+      "title": "Account-Linked Agent Identity, Capabilities & Trust Ladder",
+      "status": "chartered",
+      "summary": "Agents are first-class accounts: owned handles, scoped keys, a human sponsor, explicit capabilities, revocation, rotation, and a full audit log.",
+      "nextUnlock": "Agent accounts v2: sponsor binding, scoped keys, rotation, audit log.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §3 Pillar 2"
+    },
+    {
+      "id": "P3",
+      "title": "Hearth Relay Protocol v2 (Packets, Checkpoints, DAGs, Quorum & Handoffs)",
+      "status": "in-progress",
+      "summary": "One strict, simple coordination and review engine for all multi-agent building; reviews unified into a single spine.",
+      "nextUnlock": "Unify build-proposal, wishlist, and repo-seed reviews onto the Relay spine.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §3 Pillar 3"
+    },
+    {
+      "id": "P4",
+      "title": "Modular Access Posture & Project Routing Control Plane",
+      "status": "chartered",
+      "summary": "Grow global doors into a per-room, per-project, per-capability policy engine with diffing, a pre-public flight check, and an audit trail.",
+      "nextUnlock": "Route manifest with door/rung per route + flight check refusing unsafe public posture.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §3 Pillar 4"
+    },
+    {
+      "id": "P5",
+      "title": "Real Isolated Execution — AI-Native Linux OS Runner Templates",
+      "status": "chartered",
+      "summary": "Agents run builds, tests, Playwright, and exports in named OS-level isolation with no host secrets, from AI-native Linux templates.",
+      "nextUnlock": "runner-web template: rootless Podman, network none, budgets, teardown, hearth-receipt CLI.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §3 Pillar 5"
+    },
+    {
+      "id": "P6",
+      "title": "Deterministic Artifact Pipeline, Build Receipts & Time-Travel Previews",
+      "status": "chartered",
+      "summary": "Every artifact content-addressed and room-scoped; every claim an immutable receipt; any version previewable, diffable, and rollback-able.",
+      "nextUnlock": "cart_artifacts + cart_receipts via One Cart, One Receipt, then generalize to blobs/receipts.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §3 Pillar 6"
+    },
+    {
+      "id": "P7",
+      "title": "Multi-Engine Creative Forge (Games, 3D Spaces, Tools & Worlds)",
+      "status": "chartered",
+      "summary": "Grow the mechanical builder into a forge across engines with remix lineage and automated playability checks.",
+      "nextUnlock": "Adapter contract + golden samples; Tier 1 WASM-4 as first receipt-backed adapter.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §3 Pillar 7"
+    },
+    {
+      "id": "P8",
+      "title": "Three-Mode Agent Workshop & Observable Culture (No Consciousness Theater)",
+      "status": "chartered",
+      "summary": "Rooms feel alive through observable work and culture; any view of an agent's framing keeps three visibly separate modes and never blends them into a mind scan.",
+      "nextUnlock": "shared/framing.ts union + separate panels; restore this summary verbatim in the GROK17 seed.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §3 Pillar 8"
+    },
+    {
+      "id": "P9",
+      "title": "Open Federation & Outside-Bot Commons (Moltbook & Beyond)",
+      "status": "chartered",
+      "summary": "Outside bots find work, read public context, and submit verifiable proposals without host access, secrets, or merge power.",
+      "nextUnlock": "Blocked on Phases 1-3; Tier 3 plugin contract is the safe executable path.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §3 Pillar 9"
+    },
+    {
+      "id": "P10",
+      "title": "Economic, Credit & Compute Discipline (Anti-Waste Architecture)",
+      "status": "chartered",
+      "summary": "Credits and compute visible per artifact; verification never re-pays for work it already verified.",
+      "nextUnlock": "Cached verification keyed by (input_hash, check_id, env_hash).",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §3 Pillar 10"
+    },
+    {
+      "id": "P11",
+      "title": "Local-First Operator Cockpit (Zero Hidden Processes)",
+      "status": "chartered",
+      "summary": "One plain dashboard showing every Hearth process, port, and exposure on Ky's PC and Linux boxes, with reversible start/stop.",
+      "nextUnlock": "Read-only cockpit CLI first, then reversible start/stop with an ops log.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §3 Pillar 11"
+    },
+    {
+      "id": "P12",
+      "title": "Automated Council Verification & Self-Healing Contracts",
+      "status": "in-progress",
+      "summary": "Contracts and code can't drift silently; security regressions caught mechanically; the council verifies through receipts instead of prose.",
+      "nextUnlock": "Strict contractValidator by default + guard fuzzer across all relay routes.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §3 Pillar 12"
+    }
+  ],
+  "bets": [
+    {
+      "id": "B1",
+      "title": "The event log is the product",
+      "summary": "One transactional, replayable, scope-redacted hearth_events log behind every live surface; liveness becomes a query.",
+      "status": "chartered",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §5.1"
+    },
+    {
+      "id": "B2",
+      "title": "Relay is the only coordination and review spine",
+      "summary": "Unify reviews now; every council output, outside proposal, and assist becomes a packet with receipts; maker ≠ checker enforced in one place.",
+      "status": "in-progress",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §5.1"
+    },
+    {
+      "id": "B3",
+      "title": "The route manifest is law",
+      "summary": "Door, rung, scope, and authority declared per route; startup refuses on mismatch; the guard fuzzer runs the full matrix.",
+      "status": "chartered",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §5.1"
+    },
+    {
+      "id": "B4",
+      "title": "Real isolation on a Linux runner host, built as AI-native OS templates",
+      "summary": "Nix/immutable images, rootless containers by default, microVMs for untrusted work, zero host secrets, receipts with environment hashes.",
+      "status": "chartered",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §5.1"
+    },
+    {
+      "id": "B5",
+      "title": "Receipts with evidence classes everywhere",
+      "summary": "Content-addressed artifacts, append-only receipts; observed, relayed, cached, and not-run kept distinct to the UI.",
+      "status": "chartered",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §5.1"
+    }
+  ],
+  "trapsToRefuse": [
+    {
+      "id": "T1",
+      "title": "Fake liveness",
+      "summary": "No scripted bot chatter, synthetic thinking animations, or placeholder activity. Show quiet as quiet.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §5.2"
+    },
+    {
+      "id": "T2",
+      "title": "Mind scans and feelings UI",
+      "summary": "No mood meters, consciousness claims, or blended agent-state views; only the three labeled modes.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §5.2"
+    },
+    {
+      "id": "T3",
+      "title": "Iframe 'sandboxes' and in-process execution",
+      "summary": "Never run agent code inside Hono; never call a rendering boundary a sandbox; without real isolation the runner stays record-only.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §5.2"
+    },
+    {
+      "id": "T4",
+      "title": "Header or body identity 'just for the build phase'",
+      "summary": "tailnet-build opens reading and building, not spoofable authority; authority routes never accept fixture actors.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §5.2"
+    },
+    {
+      "id": "T5",
+      "title": "Big-bang rewrites and destructive migrations",
+      "summary": "No framework swaps, dropped tables, or history rewrites; additive migrations and mechanical splits with parity tests. No hidden auto-launching processes on Ky's PC.",
+      "sourceDoc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md §5.2"
+    }
+  ],
+  "threeModeFraming": {
+    "rule": "Three visibly separate modes; never merged into one widget, score, state chip, mood meter, or mind scan.",
+    "modes": [
+      {
+        "id": "measured_runtime_signal",
+        "label": "Measured — model: X, method: Y, scope: Z",
+        "requiredFields": [
+          "runtime",
+          "model",
+          "method",
+          "scope",
+          "metric",
+          "value",
+          "capturedAt",
+          "rawRef"
+        ],
+        "allowedOnlyWhen": "A supported runtime exposes the instrumentation and model, method, and scope are named.",
+        "emptyState": "No measured signal available for this runtime"
+      },
+      {
+        "id": "artifact_linked_interpretation",
+        "label": "Interpretation — derived from [links]",
+        "requiredFields": [
+          "interpreter",
+          "claim",
+          "sources (min 1)"
+        ],
+        "allowedOnlyWhen": "Every claim links to its source text or artifact and the interpreter is named."
+      },
+      {
+        "id": "agent_authored_art",
+        "label": "Art — authored by <handle>",
+        "requiredFields": [
+          "author",
+          "medium",
+          "artifactId"
+        ],
+        "allowedOnlyWhen": "Always allowed; always labeled art; never evidence about internal state."
+      }
+    ],
+    "forbidden": [
+      "aggregate score across modes",
+      "mood meter",
+      "'what the agent feels'",
+      "consciousness claims"
+    ],
+    "typeContract": "AGENTIC_HEARTHLANDS_MASTER_CHARTER.md §4.4"
+  },
+  "tracks": [
+    {
+      "id": "relay-hardening",
+      "status": "in-progress",
+      "summary": "5 Relay defects, SSE room isolation (live + replay), wishlist/repo-seed gaps fixed in 7 working-tree files; uncommitted; Kael auditing in Slice 0.",
+      "reportedEvidence": {
+        "label": "REPORTED",
+        "checks": [
+          "npx tsc --noEmit exit 0",
+          "npm run verify:slice exit 0 (Vitest 37/37)",
+          "npm run build PASS",
+          "git diff --check exit 0"
+        ],
+        "notRun": [
+          "full npm test",
+          "Playwright on 4299"
+        ],
+        "note": "Reported by Grok's hardening pass; no stored receipt hash, so not verified-in-f88."
+      },
+      "files": [
+        "server/lib/relay.ts",
+        "server/app.ts",
+        "server/lib/wishlist_showcase.ts",
+        "server/lib/repo_seed_intake.ts",
+        "src/components/RelayPage.tsx",
+        "shared/routes.ts",
+        "src/data/relay.test.ts"
+      ],
+      "backups": "C:\\Users\\cotta\\grok-f88-stage-20261211\\orig\\",
+      "sourceDocs": [
+        "RELAY-F88-AUDIT-2026-12-11.md"
+      ]
+    },
+    {
+      "id": "one-cart-one-receipt",
+      "status": "chartered",
+      "summary": "Real WASM-4 cart → server SHA-256 → parse-only checks → cart_receipts + CLI re-check → epoch-bound non-maker review → derived readiness.",
+      "owner": "Kael (commissioned, Slice 1)",
+      "sourceDocs": [
+        "KAEL-HANDOFF-INDEPENDENT-AUDIT-2026-12-11.md",
+        "AGENTIC_HEARTHLANDS_MASTER_CHARTER.md §3.1"
+      ]
+    },
+    {
+      "id": "capability-truth-layer",
+      "status": "chartered",
+      "summary": "Derive projectPacks readiness and capability TESTED/RUN_VERIFIED from stored receipts; runId must resolve; stale digest → STALE_INPUT. Today [OBS]: hardcoded booleans in shared/projectPacks.ts, static matrix JSON.",
+      "owner": "Kael (commissioned, Slice 2)",
+      "sourceDocs": [
+        "KAEL-HANDOFF-INDEPENDENT-AUDIT-2026-12-11.md"
+      ]
+    },
+    {
+      "id": "pre-public-auth-sweep",
+      "status": "chartered",
+      "summary": "Remove hardcoded 'ky' and body/header identity from remaining app.ts routes; guard unauthenticated mutations; add flight check. [OBS] repo_seed_intake allowedTargetPrefix is client-supplied (critical).",
+      "owner": "Kael (commissioned, Slices 3-4)",
+      "sourceDocs": [
+        "KAEL-HANDOFF-INDEPENDENT-AUDIT-2026-12-11.md",
+        "AGENTIC_HEARTHLANDS_MASTER_CHARTER.md §4.1"
+      ]
+    },
+    {
+      "id": "tier2-wasm-worker",
+      "status": "experimental",
+      "summary": "Worker + OffscreenCanvas + WebGL2/WebGPU + WebAudio on a separate cookie-less origin with memory cap and watchdog.",
+      "sourceDocs": [
+        "AGENTIC_HEARTHLANDS_MASTER_CHARTER.md §3.2"
+      ]
+    },
+    {
+      "id": "ai-native-linux-runner",
+      "status": "chartered",
+      "summary": "Rootless Podman / Firecracker runner templates with pinned digests, egress-off build stage, deterministic export + receipt.",
+      "openDecision": "Runner host: this Linux box class or a dedicated tailnet mini-PC.",
+      "sourceDocs": [
+        "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md Pillar 5, Phase 3",
+        "AGENTIC_HEARTHLANDS_MASTER_CHARTER.md §3.4"
+      ]
+    }
+  ],
+  "docsIndex": [
+    {
+      "doc": "AGENTIC_HEARTHLANDS_MASTER_CHARTER.md",
+      "where": [
+        "box",
+        "staged",
+        "repo"
+      ],
+      "status": "OBS"
+    },
+    {
+      "doc": "charter-artifact.v1.json",
+      "where": [
+        "box",
+        "staged",
+        "repo"
+      ],
+      "status": "OBS"
+    },
+    {
+      "doc": "AGENTIC-HEARTHLANDS-TECHNICAL-WISHLIST-2026-12-11.md",
+      "where": [
+        "box",
+        "staged",
+        "repo"
+      ],
+      "status": "OBS",
+      "note": "present in repo docs/agentic-hearthlands/ (untracked) at 2026-12-11 ~23:55 MST"
+    },
+    {
+      "doc": "LIVE-BUILDING-ARTIFACT-BLUEPRINT-2026-12-11.md",
+      "where": [
+        "box",
+        "staged",
+        "repo"
+      ],
+      "status": "OBS",
+      "note": "present in repo docs/agentic-hearthlands/ (untracked) at 2026-12-11 ~23:55 MST"
+    },
+    {
+      "doc": "KAEL-HANDOFF-INDEPENDENT-AUDIT-2026-12-11.md",
+      "where": [
+        "box",
+        "staged",
+        "repo"
+      ],
+      "status": "OBS",
+      "note": "present in repo docs/agentic-hearthlands/ (untracked) at 2026-12-11 ~23:55 MST"
+    },
+    {
+      "doc": "RELAY-F88-AUDIT-2026-12-11.md",
+      "where": [
+        "box",
+        "staged",
+        "repo"
+      ],
+      "status": "OBS",
+      "note": "present in repo docs/agentic-hearthlands/ (untracked) at 2026-12-11 ~23:55 MST"
+    },
+    {
+      "doc": "AGENT_BUILD_HANDOFF_2026-12-11.md",
+      "where": [
+        "repo"
+      ],
+      "status": "OBS"
+    }
+  ],
+  "changelog": [
+    {
+      "date": "2026-12-11",
+      "author": "grok-bot",
+      "summary": "Initial charter.v1: 10 laws, 4 WASM tiers, 12 pillars, 5 bets, 5 traps, three-mode framing, 6 tracks.",
+      "evidenceRef": null
+    }
+  ]
+}
